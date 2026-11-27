@@ -1,4 +1,4 @@
-"""DeepSeek tutoring prompts for immutable local Python execution snapshots."""
+"""DeepSeek tutoring prompts for immutable local Python/C execution snapshots."""
 
 LABELS = {"debug":"AI Debug", "complexity":"智能复杂度分析"}
 
@@ -39,3 +39,23 @@ COMPLEXITY_PROMPT = COMMON + """
 """
 
 PROMPTS = {"debug":DEBUG_PROMPT, "complexity":COMPLEXITY_PROMPT}
+
+C_COMMON = COMMON.replace("理解Python代码", "理解C语言（GCC / C11）代码")
+C_DEBUG_PROMPT = DEBUG_PROMPT.replace(COMMON, C_COMMON) + """
+若编译失败，先解析提供的GCC编译诊断（文件名、行号、错误和警告），再检查头文件、声明、分号、
+类型与函数签名、链接错误；编译失败时尚未运行任何用例，不得声称实际输出错误。
+对于运行异常或答案错误，重点检查scanf/printf格式、整型范围与溢出、整数除法、数组越界、
+指针与生命周期、未初始化值、malloc返回值及释放；区分未定义行为与确定的逻辑错误。
+修改建议与示例必须使用C11，不要改成Python或C++；不要建议关闭系统资源限制。
+"""
+C_COMPLEXITY_PROMPT = COMPLEXITY_PROMPT.replace(COMMON, C_COMMON).replace(
+    "切片、\n字符串拼接、字典/集合等Python操作的代价", "数组遍历、\n字符串库函数、动态内存分配等C操作的代价").replace(
+    "Python大整数、字符串等操作不可无条件视为O(1)", "C的定长整数操作在单位代价模型下可视为O(1)，strlen、strcmp等字符串操作需按长度分析").replace(
+    "递归栈和临时对象", "递归栈、局部数组和堆内存") + """
+分析以C11代码为准，关注整数边界、栈数组、指针别名、动态分配和未定义行为；
+优化建议与必要代码示例使用C，不要套用Python容器或大整数模型。
+"""
+
+
+def prompt_for(kind, language="python"):
+    return ({"debug":C_DEBUG_PROMPT, "complexity":C_COMPLEXITY_PROMPT} if language == "c" else PROMPTS)[kind]

@@ -105,7 +105,7 @@ def graph_view(course, data, student_ids, *, teacher, get_job):
 
     for submission in data.get("submissions", []):
         if (submission.get("course_id") != course_id or submission.get("student_id") not in student_ids
-                or submission.get("assignment_id") or submission.get("type") == "python"):
+                or submission.get("assignment_id") or submission.get("type") in {"python", "c"}):
             continue
         for detail in submission.get("details", []):
             node = nodes.get(detail.get("knowledge_point_id"))

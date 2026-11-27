@@ -200,7 +200,8 @@ def teacher_analytics(courses, submissions, students, enrollments, *, radar_data
             if answers:
                 question_stats.append({
                     "question_id": question["id"], "text": question["text"],
-                    "knowledge_point": "Python 编程" if question.get("type") == "python" else points.get(question.get("knowledge_point_id"), "未分类"),
+                    "knowledge_point": ({"python":"Python 编程", "c":"C 编程"}.get(question.get("type"))
+                                        or points.get(question.get("knowledge_point_id"), "未分类")),
                     "answer_count": len(answers),
                     "correct_rate": round(sum(bool(detail["correct"]) for detail in answers) / len(answers) * 100),
                 })

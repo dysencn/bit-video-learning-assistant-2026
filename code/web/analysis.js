@@ -6,7 +6,7 @@ export function analysisLink(link, recordId, courseId, source) {
 }
 
 export async function programmingAdvicePage(ctx, runId, autoStart) {
-  if (!ctx.config.features?.python_ai_advice) throw new Error("本地服务尚未加载代码 AI 辅助，请重新启动服务后刷新页面。");
+  if (!ctx.config.features?.python_ai_advice && !ctx.config.features?.c_ai_advice) throw new Error("本地服务尚未加载代码 AI 辅助，请重新启动服务后刷新页面。");
   if (!runId) throw new Error("缺少运行记录，请从编程题运行结果打开分析。");
   const endpoint = `/api/programming-runs/${encodeURIComponent(runId)}/advice`;
   const state = await ctx.api(endpoint), record = state.record;
@@ -15,7 +15,7 @@ export async function programmingAdvicePage(ctx, runId, autoStart) {
     endpoint, title,
     description:state.kind === "debug" ? "根据本次运行的题目、代码快照和反馈分析错误原因，给出修复步骤及建议测试。" : "根据本次通过的代码分析时间与空间复杂度，说明推导、适用假设和优化建议。",
     note:"分析使用本次实际运行的代码快照；修改代码后请先重新运行。建议代码不会自动执行或替换编辑器。",
-    metadata:value => `${value.title} · ${value.mode} · 通过 ${value.passed}/${value.total} 个用例`,
+    metadata:value => `${value.title} · ${value.language === "c" ? "C" : "Python"} · ${value.mode} · 通过 ${value.passed}/${value.total} 个用例`,
     backLink:ctx.link("programming", "返回编程题", "secondary", {course:record.course_id, question:record.question_id})
   });
 }

@@ -20,7 +20,8 @@ PROMPT = """你是课程学习反馈助手。请根据本次提交的全部题�
 最后依据全部对错题总结已掌握内容、待巩固知识点、优先复习顺序，并给出具体可执行的巩固任务。
 结论只适用于本次提交，不代表长期水平或能力诊断；没有提供历史趋势时不得编造趋势、排名、学习时长。
 AI生成题的参考答案也可能有误，如发现矛盾，明确建议核对原课，不能修改系统分数。
-若为Python编程题，请根据题目、学生代码和判题状态分析。仅有公开示例与判题状态，不知道隐藏用例；
+若为Python或C语言编程题，请按提供的编程语言，根据题目、学生代码及编译/判题状态分析，不得混用语言。
+编译失败表示尚未运行用例，请结合编译诊断解释问题。仅有公开示例与判题状态，不知道隐藏用例；
 不得编造失败输入、实际输出或缺失的错误堆栈。未执行的用例不能说成已执行失败。
 若标注“旧记录缺少原题快照”，必须说明使用现存题目补充信息，不能假称是提交时的题目版本。
 输出完整UTF-8静态HTML，以<!DOCTYPE html>开头、</html>结尾。包含html lang=zh-CN、charset、viewport、
@@ -40,18 +41,21 @@ def submission_evidence(record, course):
     evidence = {"练习": record.get("course_name") or course.get("title", "历史练习"),
                 "练习类型": record.get("type", "课程单选题"), "提交时间": record.get("submitted_at"),
                 "得分": record["score"], "答对题数": record["correct_count"], "总题数": record["total"]}
-    if record.get("type") == "python":
+    if record.get("type") in {"python", "c"}:
         question = record.get("question_snapshot")
         if not question:
             question = next((q for q in course.get("programming_questions", []) if q["id"] == record.get("question_id")), {})
             evidence["资料限制"] = "旧记录缺少原题快照；使用现存题目补充信息，请核对提交时版本。"
         if not question:
             raise AnalysisError("这条旧编程记录缺少题目描述，原题也已删除，无法可靠分析。", 409)
-        evidence.update({"题目": {k: question.get(k) for k in ("title", "description", "examples")},
+        evidence.update({"编程语言":"C" if record.get("type") == "c" else "Python",
+                         "题目": {k: question.get(k) for k in ("title", "description", "examples")},
                          "学生代码": record.get("code", ""), "通过用例数": record.get("passed_cases"),
                          "全部用例数": record.get("total_cases"),
                          "判题反馈": [{k:r.get(k) for k in ("case", "status", "message", "seconds")}
                                       for r in record.get("results", [])]})
+        if record.get("compilation"):
+            evidence["编译反馈"] = deepcopy(record["compilation"])
     else:
         details = record.get("details", [])
         if not details or len(details) != record.get("total"):

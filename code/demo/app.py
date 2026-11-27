@@ -42,8 +42,10 @@ from .summaries import SummaryManager, SummaryError, SUMMARY_CSP
 from . import summaries as summary_service
 from .transcriptions import TranscriptionManager, TranscriptionError
 from . import transcriptions as transcription_service
-from .programming import ProgrammingManager, validate_question, LIMITS as PYTHON_LIMITS
-from .programming_ai import LABELS as CODE_AI_LABELS, PROMPTS as CODE_AI_PROMPTS
+from .programming import ProgrammingManager, validate_question, language_of, LANGUAGES, LIMITS as PROGRAMMING_LIMITS
+from .c_programming import CompilerUnavailable
+from .c_catalog import seed_c_course
+from .programming_ai import LABELS as CODE_AI_LABELS, prompt_for as code_ai_prompt
 from .live_quizzes import LiveQuizManager, LiveQuizError
 from .quizzes import QuizManager, ACTIVE as QUIZ_ACTIVE
 from .analyses import AnalysisManager
@@ -102,6 +104,7 @@ SM2_MASTERED_INTERVAL = 60                  # 达到该间隔视为掌握（SM-2
 FEATURES = {
     "course_audiences": True, "student_profiles": True, "python_programming": True,
     "ai_quiz": True, "ai_quiz_actions": True, "ai_analysis": True, "python_ai_advice": True,
+    "c_programming": True, "c_ai_advice": True,
     "teacher_content": True, "assignments": True, "gradebook": True, "announcements": True,
     "teacher_workspace": True, "teaching_classes": True, "professional_classes": True,
     "assignment_practice_progress": True, "live_quiz": True, "independent_assignments": True,
@@ -825,7 +828,7 @@ def plan_day_activity(data, student, today):
     for submission in data.get("submissions") or []:
         if submission.get("student_id") != sid or not same_day(submission.get("submitted_at")):
             continue
-        if submission.get("type") == "python":
+        if submission.get("type") in {"python", "c"}:
             code_ids.add(submission.get("question_id"))
         for detail in submission.get("details") or []:
             qid = detail.get("question_id")
@@ -1428,7 +1431,7 @@ class LearningStore:
                     continue
                 events.append({"id": uuid.uuid4().hex[:12], "ts": record["submitted_at"],
                                "student_id": record.get("student_id"), "course_id": record.get("course_id"),
-                               "type": "code_submit" if record.get("type") == "python" else "practice_submit",
+                               "type": "code_submit" if record.get("type") in {"python", "c"} else "practice_submit",
                                "ref_id": record.get("id"), "correct": None,
                                "duration_seconds": int(record.get("duration_seconds") or 0),
                                "source": "course"})
@@ -1535,6 +1538,8 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
                 shutil.copy2(store.path, backup)
             if upgrade_enrollments(store.data, app.state.accounts.students()):
                 store.save()
+        if history_enabled and seed_c_course(store.data, app.state.accounts.users):
+            store.save()
         yield
         app.state.programming.close()
         app.state.code_analyses.close()
@@ -1557,6 +1562,13 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         if request.method not in {"GET", "HEAD", "OPTIONS"}:
             if not secrets.compare_digest(request.headers.get("x-local-token", ""), TOKEN):
                 return JSONResponse({"detail": "页面会话已过期，请刷新页面"}, status_code=403)
+            # Drain small JSON control requests before an early permission/error response.
+            # Otherwise Windows can reset the connection while unread request bytes remain.
+            # Binary video uploads keep their original streaming path.
+            length = request.headers.get("content-length", "")
+            if (request.headers.get("content-type", "").split(";", 1)[0].strip().lower() == "application/json"
+                    and length.isdecimal() and 0 < int(length) <= 1024**2):
+                await request.body()
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -2397,7 +2409,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         if not question:
             raise HTTPException(404, "编程题不存在")
         merged = deepcopy(question)
-        for key in ("title", "description", "examples", "test_cases", "chapter_id", "reference_code", "explanation"):
+        for key in ("title", "description", "examples", "test_cases", "chapter_id", "reference_code", "explanation", "language"):
             if key in payload:
                 merged[key] = payload[key]
         chapter_id = payload.get("chapter_id", question.get("chapter_id"))
@@ -2408,7 +2420,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
         with request.app.state.learning.lock:
-            for key in ("title", "text", "description", "examples", "test_cases", "limits", "reference_code", "explanation"):
+            for key in ("title", "text", "description", "examples", "test_cases", "limits", "reference_code", "explanation", "type", "language"):
                 question[key] = validated[key]
             question["chapter_id"] = chapter_id
             if "status" in payload:
@@ -2449,12 +2461,14 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
             raise HTTPException(404, "编程题不存在")
         payload = await json_object(request)
         code, mode = payload.get("code"), payload.get("mode", "sample")
-        if not isinstance(code, str) or not code.strip() or len(code.encode("utf-8")) > PYTHON_LIMITS["code_bytes"]:
-            raise HTTPException(400, "请输入 Python 代码，最多 32 KB")
+        if not isinstance(code, str) or not code.strip() or len(code.encode("utf-8")) > PROGRAMMING_LIMITS["code_bytes"]:
+            raise HTTPException(400, f"请输入 {LANGUAGES.get(language_of(question), '支持的语言')} 代码，最多 32 KB")
         if mode not in {"sample", "submit"}:
             raise HTTPException(400, "请选择运行示例或提交判题")
         try:
             return request.app.state.programming.start(user, course, question, code, mode)
+        except CompilerUnavailable as exc:
+            raise HTTPException(503, str(exc)) from None
         except ValueError as exc:
             raise HTTPException(409, str(exc))
 
@@ -2485,7 +2499,8 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         kind = source["kind"]
         try:
             return request.app.state.code_analyses.start_report(user, run_id, source["evidence"],
-                api_key=request.app.state.accounts.api_key(request), prompt=CODE_AI_PROMPTS[kind], label=CODE_AI_LABELS[kind])
+                api_key=request.app.state.accounts.api_key(request),
+                prompt=code_ai_prompt(kind, source["run"].get("language", "python")), label=CODE_AI_LABELS[kind])
         except SummaryError as error:
             raise HTTPException(error.status_code, str(error)) from None
 
@@ -2495,7 +2510,8 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         return {**request.app.state.code_analyses.get(user["id"], run_id), "kind":source["kind"],
                 "record":{"title":source["evidence"]["题目"]["title"], "mode":source["evidence"]["运行方式"],
                           "passed":source["run"]["passed"], "total":source["run"]["total"],
-                          "course_id":source["run"]["course_id"], "question_id":source["run"]["question_id"]}}
+                          "course_id":source["run"]["course_id"], "question_id":source["run"]["question_id"],
+                          "language":source["run"].get("language", "python")}}
 
     @app.get("/api/programming-runs/{run_id}/advice/{action}")
     async def code_advice_document(request: Request, run_id: str, action: str):
@@ -2509,7 +2525,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         label = CODE_AI_LABELS[source["kind"]]
         if action == "download":
             filename = quote(source["evidence"]["题目"]["title"] + "-" + label + ".html", safe="")
-            return HTMLResponse(html, headers={"Content-Disposition":f"attachment; filename=python-advice.html; filename*=UTF-8''{filename}",
+            return HTMLResponse(html, headers={"Content-Disposition":f"attachment; filename=code-advice.html; filename*=UTF-8''{filename}",
                                                "Content-Security-Policy":SUMMARY_CSP})
         account, encoded_run = quote(user["id"], safe=""), quote(run_id, safe="")
         course, question = quote(source["run"]["course_id"], safe=""), quote(source["run"]["question_id"], safe="")
@@ -2623,7 +2639,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
             signature = _answers_signature(answers)
             recent = next((r for r in store.data["submissions"]
                            if r["student_id"] == user["id"] and r["course_id"] == course_id
-                           and r.get("type") != "python"
+                           and r.get("type") not in {"python", "c"}
                            and r.get("assignment_id") == assignment_id
                            and (not assignment or not attempt or r.get("attempt_id") == attempt["id"])
                            and _within_seconds(r["submitted_at"], submission["submitted_at"], 5)
@@ -2692,7 +2708,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
                 attempt["submitted_at"] = submission["submitted_at"]
                 attempt["submission_id"] = submission["id"]
             record_event(store.data, user["id"],
-                         "code_submit" if submission.get("type") == "python" else "practice_submit",
+                         "code_submit" if submission.get("type") in {"python", "c"} else "practice_submit",
                          submission["submitted_at"], course_id=course_id, ref_id=submission["id"],
                          duration_seconds=submission.get("duration_seconds", 0), source="course")
             store.save()
@@ -3104,7 +3120,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         store = request.app.state.learning
         students = request.app.state.accounts.students()
         all_course_submissions = [record for record in store.data["submissions"]
-                                  if record.get("course_id") == course["id"] and record.get("type") != "python"]
+                                  if record.get("course_id") == course["id"] and record.get("type") not in {"python", "c"}]
         roster = _course_roster(course, students, all_course_submissions, app.state.learning.data.get("enrollments", []))
         start_at = _parse_datetime(start, "开始日期")
         end_at = _parse_datetime(end, "结束日期")

@@ -1,11 +1,11 @@
-#platform .python-workspace{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:24px;align-items:start}
+#platform .python-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
 #platform .python-workspace .study-card{min-width:0;margin:0}
 #platform .python-workspace h2{font-size:21px}
 #platform .python-description{white-space:pre-wrap;line-height:1.85;overflow-wrap:anywhere}
 #platform .python-io,#platform .python-case{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0}
 #platform .python-case{border:1px solid #dce7df;padding:16px;border-radius:12px}
 #platform .python-case .remove-case{grid-column:1/-1;justify-self:end}
-#platform .python-editor{display:flex;background:#152e25;border:1px solid #2f5948;border-radius:12px;overflow:hidden;margin:12px 0 18px;height:340px}
+#platform .python-editor{display:flex;background:#152e25;border:1px solid #2f5948;border-radius:10px;overflow:hidden;margin:12px 0 0;height:clamp(420px,62vh,900px)}
 #platform .python-editor pre,#platform .python-editor textarea{font:14px/1.65 Consolas,'Courier New',monospace;margin:0;padding:16px 12px;border:0;border-radius:0;white-space:pre;tab-size:4;height:100%;box-sizing:border-box}
 #platform .python-editor pre{flex:0 0 44px;text-align:right;overflow:hidden;color:#88ae9b;background:#1c382c;user-select:none}
 #platform .python-editor textarea{flex:1;min-width:0;background:transparent;color:#e2f5e9;resize:none;outline-offset:-3px;overflow:auto}
@@ -20,3 +20,70 @@
 #platform .python-question-link{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:18px;border:1px solid #dce7df;border-radius:12px;margin:14px 0}
 @media(max-width:850px){#platform .python-workspace{grid-template-columns:1fr}#platform .python-question-link{flex-wrap:wrap}}
 @media(max-width:500px){#platform .python-io,#platform .python-case{grid-template-columns:1fr}#platform .python-workspace .study-card{padding:18px}#platform .python-editor textarea{font-size:13px}}
+
+/* Both languages share a full-width writing surface and the same feedback layout. */
+#platform .shell.programming-shell{max-width:none;padding:22px clamp(16px,2vw,36px) 28px}
+#platform .programming-shell .demo-banner{margin-bottom:10px}
+#platform .programming-shell .page-heading{margin:0 0 18px;gap:16px}
+#platform .programming-shell .page-heading h1{font-size:clamp(24px,2.2vw,32px);margin:3px 0 5px}
+#platform .programming-shell .page-heading .muted{font-size:13px;margin:0}
+#platform .python-workspace>.study-card{padding:18px 20px;border-radius:12px}
+#platform .python-workspace>.python-problem{padding:0}
+#platform .python-problem>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;padding:14px 20px;font-weight:650;line-height:1.5}
+#platform .python-problem>summary::-webkit-details-marker{display:none}
+#platform .python-problem>summary::before{content:"›";display:inline-block;color:#547969;transform:rotate(0deg);font-size:22px;line-height:1}
+#platform .python-problem[open]>summary::before{transform:rotate(90deg)}
+#platform .python-problem>summary>small{margin-left:auto;color:#6b8175;font-size:12px;font-weight:400;white-space:nowrap}
+#platform .python-problem-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;padding:0 20px 18px;border-top:1px solid #edf2ee}
+#platform .python-problem-body>section{min-width:0;margin:0;padding-top:14px}
+#platform .python-workspace .python-problem-body h3{font-size:14px;margin:0 0 8px}
+#platform .python-problem-copy>.python-description{font-size:13px;line-height:1.8;max-height:200px;overflow:auto}
+#platform .python-problem-copy>.study-note{margin:12px 0 0}
+#platform .python-problem-copy>.study-note>summary{padding:10px 12px;font-size:12px}
+#platform .python-problem-copy>.study-note>div{max-height:240px;overflow:auto;padding:0 12px 12px}
+#platform .python-problem-copy>.study-note pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#platform .python-limits{font-size:12px;color:#5d7569;margin:12px 0 6px;line-height:1.7}
+#platform .python-output-rules{font-size:12px;line-height:1.7;color:#5d7569}
+#platform .python-output-rules>summary{cursor:pointer;width:fit-content}
+#platform .python-output-rules>p{margin:6px 0 0}
+#platform .python-examples-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;max-height:240px;overflow:auto}
+#platform .python-example{min-width:0;background:#f7faf7;border:1px solid #e2eae4;border-radius:8px;padding:10px 12px}
+#platform .python-example h4{font-size:12px;margin:0 0 7px}
+#platform .python-example .python-io{gap:10px;margin:0;font-size:12px}
+#platform .python-example .python-io>div{min-width:0}
+#platform .python-example .python-io pre{margin:5px 0 0;padding:8px 10px;border-radius:5px;max-height:120px;font-size:12px}
+#platform .python-editor-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#platform .python-editor-title{display:flex;align-items:center;gap:12px;min-width:0}
+#platform .python-editor-toolbar h2,#platform .python-feedback .section-title h2{font-size:20px;margin:0}
+#platform .python-editor-toolbar>.actions{margin:0;flex-wrap:wrap;gap:8px}
+#platform .python-editor-toolbar .actions :is(button,a){min-height:38px;padding:8px 14px;font-size:13px;border-radius:8px}
+#platform .python-coding-panel>.python-editor-help{font-size:12px;line-height:1.7;margin:10px 0 0;font-weight:400}
+#platform .python-coding-panel>#python-running{margin-top:12px}
+#platform .python-coding-panel>#python-running p{font-size:12px;margin:5px 0 0}
+#platform .python-editor pre,#platform .python-editor textarea{font-size:15px;line-height:1.7;overflow-wrap:normal}
+#platform .python-editor textarea{min-height:0;padding:16px;resize:none;border-radius:0}
+#platform .python-feedback{scroll-margin-top:110px}
+#platform .python-feedback>.section-title{margin:0 0 12px;flex-wrap:wrap;gap:8px}
+#platform .python-feedback>.section-title>.muted{font-size:12px}
+#platform .python-feedback .python-case-result{padding:12px 0}
+
+@media(max-width:1000px){
+  #platform .python-problem-body{grid-template-columns:minmax(0,1fr);gap:14px}
+  #platform .python-problem-body>.python-examples{padding-top:0}
+}
+@media(max-width:600px){
+  #platform .shell.programming-shell{padding:18px 12px 24px}
+  #platform .programming-shell .page-heading{align-items:flex-start;flex-wrap:wrap;gap:10px}
+  #platform .programming-shell .page-heading>a{min-height:36px;padding:8px 12px;font-size:12px}
+  #platform .python-workspace>.study-card{padding:14px 12px}
+  #platform .python-workspace>.python-problem{padding:0}
+  #platform .python-problem>summary{padding:12px;font-size:13px}
+  #platform .python-problem>summary>small{font-size:10px}
+  #platform .python-problem-body{padding:0 12px 14px}
+  #platform .python-editor-toolbar>.actions{width:100%;justify-content:flex-end}
+  #platform .python-editor-toolbar .actions :is(button,a){padding:8px 10px;font-size:12px}
+  #platform .python-editor{height:clamp(360px,58vh,700px)}
+  #platform .python-editor pre,#platform .python-editor textarea{font-size:14px;padding:12px 10px}
+  #platform .python-editor pre{flex-basis:36px}
+  #platform .python-feedback{scroll-margin-top:140px}
+}

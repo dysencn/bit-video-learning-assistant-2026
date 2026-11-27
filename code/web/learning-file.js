@@ -98,7 +98,7 @@ export async function learningFilePage(ctx, initialTab = "overview") {
     <div id="learning-records" role="tabpanel" aria-labelledby="learning-practice-tab" ${["practice","assignments"].includes(tab) ? "" : "hidden"}>
       <div class="learning-record-toolbar">
         <label>课程 / 教学班<select id="learning-record-course"><option value="all">全部课程与自测</option>${[...courseNames].map(([id,name]) => `<option value="${esc(id)}">${esc(name)}</option>`).join("")}</select></label>
-        <label>记录类型<select id="learning-record-type"><option value="all">全部类型</option><option value="choice">单选题</option><option value="python">Python 编程</option><option value="ai_quiz">视频 AI 自测</option></select></label>
+        <label>记录类型<select id="learning-record-type"><option value="all">全部类型</option><option value="choice">单选题</option><option value="python">Python 编程</option><option value="c">C 编程</option><option value="ai_quiz">视频 AI 自测</option></select></label>
         <label>搜索<input type="search" id="learning-record-search" placeholder="课程或章节名称"></label>
       </div>
       <div class="section-title"><span class="muted" id="learning-record-count" role="status"></span><button class="ghost small" id="learning-record-clear">清除筛选</button></div>
@@ -108,7 +108,7 @@ export async function learningFilePage(ctx, initialTab = "overview") {
   let recordPage = 1;
   function renderRecords() {
     const selected = records.filter(record => Boolean(record.assignment_id) === (tab === "assignments") && (filters.course === "all" || record.course_id === filters.course)
-      && (filters.type === "all" || (record.type === "python" || record.type === "ai_quiz" ? record.type : "choice") === filters.type)
+      && (filters.type === "all" || (["python","c","ai_quiz"].includes(record.type) ? record.type : "choice") === filters.type)
       && `${record.course_name} ${record.chapter_title || ""}`.toLowerCase().includes(filters.search.trim().toLowerCase()));
     const pages = Math.max(1,Math.ceil(selected.length/10)); recordPage=Math.min(recordPage,pages);
     root.querySelector("#learning-record-count").textContent = `${selected.length} 条记录`;

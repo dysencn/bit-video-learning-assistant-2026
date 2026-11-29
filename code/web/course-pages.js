@@ -49,7 +49,7 @@ async function teacherAssignmentsPage(ctx) {
     <h3>${esc(item.title)}</h3><p class="muted">截止 ${dateTime(item.due_at)} · ${item.grade_release === "manual" ? (item.grades_released ? "成绩已发布" : "成绩待发布") : "提交后显示成绩"}</p>
     <div class="assignment-stats"><span><b>${item.submitted_count}</b>已交</span><span><b>${item.missing_count}</b>未交</span><span><b>${score(item.average_score)}</b>平均分</span><span><b>${item.late_count}</b>迟交</span></div>
     <div class="actions"><a class="secondary" href="${esc(href("assignment-builder", {course:courseId, assignment:item.id}))}">编辑题目与规则</a><button class="ghost" data-view-assignment="${esc(item.id)}">提交情况 / AI 分析</button></div>
-    <details class="assignment-more"><summary>发布、提醒与其他操作</summary><div class="actions">${item.status === "draft" ? `<button class="secondary small" data-publish-assignment="${esc(item.id)}">发布作业</button>` : ""}${!item.grades_released ? `<button class="secondary small" data-release-assignment="${esc(item.id)}">发布成绩</button>` : ""}<button class="ghost small" data-remind-assignment="${esc(item.id)}">提醒未交</button><button class="ghost small danger" data-delete-assignment="${esc(item.id)}">归档作业</button></div></details>
+    <details class="assignment-more"><summary>发布、提醒与其他操作</summary><div class="actions">${item.status === "draft" ? `<button class="secondary small" data-publish-assignment="${esc(item.id)}">发布作业</button>` : ""}${!item.grades_released ? `<button class="secondary small" data-release-assignment="${esc(item.id)}">发布成绩</button>` : ""}${course.status === "published" && item.status === "published" ? `<button class="ghost small" data-remind-assignment="${esc(item.id)}">提醒未交</button>` : ""}<button class="ghost small danger" data-delete-assignment="${esc(item.id)}">归档作业</button></div></details>
   </article>`).join("");
   layout(`${workspaceNav(ctx, course, "assignments")}<div class="page-heading"><div><h1>作业管理</h1></div><div class="actions">${courseSelector(courses, courseId, "assignment-course")}<a class="primary" href="${esc(href("assignment-builder", {course:courseId}))}">${icon("plus")}创建作业</a></div></div>
 
@@ -58,13 +58,57 @@ async function teacherAssignmentsPage(ctx) {
   root.querySelector("#assignment-course").onchange = event => { location.href = href("assignments", {course:event.target.value}); };
   root.querySelector("#assignment-status-filter").onchange = event => root.querySelectorAll("[data-assignment-state]").forEach(card => { card.hidden = event.target.value !== "all" && card.dataset.assignmentState !== event.target.value; });
   const reload = () => teacherAssignmentsPage(ctx);
-  for (const [attribute, action, message] of [["publish", "publish", "作业已发布"], ["release", "release", "成绩已发布"], ["remind", "remind", "提醒已发送"]]) {
+  root.insertAdjacentHTML("beforeend", `<dialog id="assignment-reminder" class="platform-dialog" aria-labelledby="assignment-reminder-title">
+    <h2 id="assignment-reminder-title">提醒未交</h2><p class="reminder-summary"></p><ul class="reminder-recipients"></ul>
+    <p class="reminder-error" role="status" hidden></p><div class="actions">
+    <button class="ghost" type="button" data-reminder-cancel>取消</button><button class="primary" type="button" data-reminder-send>发送站内提醒</button></div></dialog>`);
+  const reminder = root.querySelector("#assignment-reminder");
+  const send = reminder.querySelector("[data-reminder-send]");
+  const cancel = reminder.querySelector("[data-reminder-cancel]");
+  const errorText = reminder.querySelector(".reminder-error");
+  let reminderEndpoint, recipients, loadingReminder = false, sending = false;
+  const updateRecipients = async () => {
+    const preview = await api(reminderEndpoint);
+    recipients = preview.recipients;
+    reminder.querySelector(".reminder-summary").textContent = recipients.length
+      ? `《${preview.title}》有 ${recipients.length} 人未交。` : `《${preview.title}》当前没有未交学生。`;
+    reminder.querySelector(".reminder-recipients").innerHTML = recipients.map(student => `<li>${esc(student.name)}</li>`).join("");
+    send.disabled = !recipients.length;
+  };
+  root.querySelectorAll("[data-remind-assignment]").forEach(button => { button.onclick = async () => {
+    if (loadingReminder || reminder.open) return;
+    loadingReminder = button.disabled = true;
+    reminderEndpoint = `/api/courses/${encodeURIComponent(courseId)}/assignments/${encodeURIComponent(button.dataset.remindAssignment)}/remind`;
+    errorText.hidden = true;
+    try { await updateRecipients(); reminder.showModal(); }
+    catch (error) { tell(error.message); }
+    finally { loadingReminder = button.disabled = false; }
+  }; });
+  cancel.onclick = () => reminder.close();
+  reminder.addEventListener("cancel", event => { if (sending) event.preventDefault(); });
+  send.onclick = async () => {
+    sending = send.disabled = cancel.disabled = true;
+    errorText.hidden = true;
+    try {
+      const result = await post(reminderEndpoint, {expected_recipient_ids:recipients.map(student => student.id)});
+      reminder.close();
+      tell(`已向 ${result.recipient_count} 名未交学生发送公告提醒`);
+    } catch (error) {
+      errorText.textContent = error.message;
+      errorText.hidden = false;
+      if (error.status === 409) {
+        try { await updateRecipients(); }
+        catch (refreshError) { recipients = []; errorText.textContent = refreshError.message; }
+      }
+    } finally { sending = cancel.disabled = false; send.disabled = !recipients.length; }
+  };
+  for (const [attribute, action, message] of [["publish", "publish", "作业已发布"], ["release", "release", "成绩已发布"]]) {
     root.querySelectorAll(`[data-${attribute}-assignment]`).forEach(button => { button.onclick = async () => {
       button.disabled = true;
       try {
         const id = button.getAttribute(`data-${attribute}-assignment`);
-        const result = await post(`/api/courses/${courseId}/assignments/${encodeURIComponent(id)}/${action}`);
-        await reload(); tell(action === "remind" ? `已向 ${result.recipient_count} 名未交学生发送公告提醒` : message);
+        await post(`/api/courses/${courseId}/assignments/${encodeURIComponent(id)}/${action}`);
+        await reload(); tell(message);
       } catch (error) { tell(error.message); button.disabled = false; }
     }; });
   }
@@ -244,7 +288,7 @@ export async function announcementsPage(ctx) {
 }
 
 async function teacherAnnouncementsPage(ctx) {
-  const {api, post, del, layout, root, tell, link, params, href, user} = ctx;
+  const {api, post, del, layout, root, tell, link, params, href} = ctx;
   const courses = (await api("/api/courses")).filter(course => course.status !== "archived");
   if (!courses.length) return emptyPage(ctx, "还没有课程", "发布课程后即可给学生发送公告。", "创建课程", "new-course");
   const courseId = params.get("course") || courses[0].id;
@@ -253,7 +297,8 @@ async function teacherAnnouncementsPage(ctx) {
     api(`/api/courses/${encodeURIComponent(courseId)}`),
     api(`/api/courses/${encodeURIComponent(courseId)}/announcements`),
   ]);
-  const cards = announcements.map(item => `<article class="announcement-card ${item.pinned ? "pinned" : ""}"><div class="announcement-card-head"><span class="tag ${item.pinned ? "attention" : "neutral"}">${item.pinned ? "置顶" : "公告"}</span><small>${dateTime(item.created_at)}</small></div><h3>${esc(item.title)}</h3><p>${esc(item.body).replace(/\n/g, "<br>")}</p><div class="announcement-meta"><span>收件 ${item.recipient_count} 人</span><span>已读 ${item.read_count} 人</span><span>${item.audience === "all" ? "全体学生" : item.audience === "non_submitters" ? "未提交学生" : "需关注学生"}</span><button class="ghost small danger" type="button" data-delete-announcement="${esc(item.id)}">删除</button></div></article>`).join("");
+  const audiences = {all:"全体学生", non_submitters:"未提交学生", at_risk:"需关注学生", incorrect:"该知识点答错的学生"};
+  const cards = announcements.map(item => `<article class="announcement-card ${item.pinned ? "pinned" : ""}"><div class="announcement-card-head"><span class="tag ${item.pinned ? "attention" : "neutral"}">${item.knowledge_review ? "知识点讲评" : item.pinned ? "置顶" : "公告"}</span><small>${dateTime(item.created_at)}</small></div><h3>${esc(item.title)}</h3><p>${esc(item.body).replace(/\n/g, "<br>")}</p><div class="announcement-meta"><span>收件 ${item.recipient_count} 人</span><span>已读 ${item.read_count} 人</span><span>${item.assignment_id ? "该作业未交学生" : audiences[item.audience]}</span>${item.knowledge_review ? link("knowledge-feedback", "查看复习反馈", "secondary small", {course:courseId, point:item.knowledge_review.point_id}) : ""}<button class="ghost small danger" type="button" data-delete-announcement="${esc(item.id)}">删除</button></div></article>`).join("");
   layout(`${workspaceNav(ctx, course, "announcements")}<div class="page-heading"><div><span class="eyebrow">ANNOUNCEMENTS</span><h1>公告与提醒</h1><p class="muted">向全体、未提交或需关注的学生发送站内公告；学生端会显示未读提醒。</p></div><div class="actions">${courseSelector(courses, courseId, "announcement-course")}${link("edit-course", "返回课程编辑", "secondary", {course:courseId})}</div></div>
     <section><div class="section-title"><div><h2>${esc(course.title)}</h2><span class="muted">${announcements.length} 条公告</span></div></div><div class="announcement-list">${cards || '<div class="empty">还没有公告。</div>'}</div></section>
     <section><div class="section-title"><h2>发布公告</h2><span class="muted">收件人由服务端按课程范围计算</span></div><div class="editor"><form id="announcement-create"><label>标题<input name="title" maxlength="100" required placeholder="例如：本周作业提醒"></label><label>内容<textarea name="body" maxlength="5000" required placeholder="写清时间、任务和需要学生做的事"></textarea></label><div class="editor-fields"><label>受众<select name="audience"><option value="all">全体学生</option><option value="non_submitters">未提交学生</option><option value="at_risk">需关注学生</option></select></label><label class="check-row"><input type="checkbox" name="pinned"> 置顶公告</label></div><div class="actions"><button class="secondary" type="submit">发布公告</button></div></form></div></section>`, "公告管理");
@@ -271,7 +316,8 @@ async function teacherAnnouncementsPage(ctx) {
   };
   root.querySelectorAll("[data-delete-announcement]").forEach(button => {
     button.onclick = async () => {
-      if (!confirm("删除这条公告？")) return;
+      const item = announcements.find(item => item.id === button.dataset.deleteAnnouncement);
+      if (!confirm(item?.knowledge_review ? "删除讲评会同时移除学生的复习入口和这次讲评的反馈。继续？" : "删除这条公告？")) return;
       try { await del(`/api/courses/${courseId}/announcements/${encodeURIComponent(button.dataset.deleteAnnouncement)}`); await teacherAnnouncementsPage(ctx); tell("公告已删除"); }
       catch (error) { tell(error.message); }
     };
@@ -279,9 +325,9 @@ async function teacherAnnouncementsPage(ctx) {
 }
 
 async function studentAnnouncementsPage(ctx) {
-  const {api, post, layout, root, tell} = ctx;
+  const {api, post, layout, root, tell, link} = ctx;
   const inbox = await api("/api/announcements");
-  const cards = inbox.items.map(item => `<article class="announcement-card ${item.read ? "" : "unread"} ${item.pinned ? "pinned" : ""}"><div class="announcement-card-head"><span class="tag ${item.pinned ? "attention" : "neutral"}">${item.pinned ? "置顶公告" : esc(item.course_name)}</span><small>${dateTime(item.created_at)}</small></div><h3>${esc(item.title)}</h3><p>${esc(item.body).replace(/\n/g, "<br>")}</p><div class="announcement-meta"><span>${esc(item.teacher)} · ${esc(item.course_name)}</span>${item.read ? '<span class="tag neutral">已读</span>' : `<button class="secondary small" type="button" data-read-announcement="${esc(item.id)}">标记已读</button>`}</div></article>`).join("");
+  const cards = inbox.items.map(item => `<article class="announcement-card ${item.read ? "" : "unread"} ${item.pinned ? "pinned" : ""}"><div class="announcement-card-head"><span class="tag ${item.pinned ? "attention" : "neutral"}">${item.knowledge_review ? "知识点讲评" : item.pinned ? "置顶公告" : esc(item.course_name)}</span><small>${dateTime(item.created_at)}</small></div><h3>${esc(item.title)}</h3><p>${esc(item.body).replace(/\n/g, "<br>")}</p><div class="announcement-meta"><span>${esc(item.teacher)} · ${esc(item.course_name)}</span>${item.knowledge_review ? link("knowledge-review", item.knowledge_review.completed ? "查看复习结果" : "开始复习", "primary small", {announcement:item.id}) : ""}${item.read ? '<span class="tag neutral">已读</span>' : `<button class="secondary small" type="button" data-read-announcement="${esc(item.id)}">标记已读</button>`}</div></article>`).join("");
   layout(`<div class="page-heading"><div><span class="eyebrow">ANNOUNCEMENTS</span><h1>公告</h1><p class="muted">教师发布的课程通知与提醒；未读公告会在导航显示红点。</p></div><div class="actions">${inbox.unread_count ? '<button class="secondary" id="read-all-announcements">全部标记已读</button>' : ""}<button class="ghost" id="refresh">${icon("refresh")}刷新公告</button></div></div>
     <div class="announcement-list">${cards || '<div class="empty">暂无公告。</div>'}</div>`, "公告");
   root.querySelector("#refresh").onclick = () => studentAnnouncementsPage(ctx).catch(error => tell(error.message));

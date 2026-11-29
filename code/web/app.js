@@ -15,7 +15,7 @@ import { mountVideo } from "/static/video.js";
 import { liveQuizPage } from "/static/live-quiz.js";
 import { initializeApiKey } from "/static/ai-key.js";
 import { initializeXfyunCredentials } from "/static/xfyun-key.js";
-import { knowledgeGraphPage } from "/static/knowledge-graph.js";
+import { knowledgeGraphPage, knowledgeFeedbackPage, sourceLabel } from "/static/knowledge-graph.js";
 
 const root = document.getElementById("platform");
 const params = new URLSearchParams(location.search);
@@ -73,9 +73,10 @@ function tell(message) {
 }
 function nav() {
   const current = view => page === view
-    || (view === "teaching" && user?.role === "teacher" && ["edit-course","class-students","assignment-builder","new-course","assignments","teaching-ai","gradebook","announcements","knowledge-graph"].includes(page))
+    || (view === "teaching" && user?.role === "teacher" && ["edit-course","class-students","assignment-builder","new-course","assignments","teaching-ai","gradebook","announcements","knowledge-graph","knowledge-feedback"].includes(page))
     || (view === "learning-center" && user?.role === "student" && ["profile","records"].includes(page))
     || (view === "assignments" && page === "assignment")
+    || (view === "announcements" && page === "knowledge-review")
     || (view === "review-center" && ["review","wrong"].includes(page));
   const item = (view, label, graphic) => `<a class="nav-link${current(view) ? " active" : ""}"
     href="${esc(href(view))}" target="_blank" rel="noopener" ${current(view) ? 'aria-current="page"' : ""}>${icon(graphic)}<span>${label}</span></a>`;
@@ -272,7 +273,7 @@ function trackReading() {
   });
 }
 
-function coursePractice(questions, {chapterId, pointId, preview}) {
+function coursePractice(questions, {chapterId, pointId, preview, submitLabel}) {
   if (!questions.length) return '<p class="muted">暂无单选练习。</p>';
   const items = questions.map((q, index) => `<fieldset class="question" ${preview ? "disabled" : `data-question="${esc(q.id)}"`}>
     <legend>${index + 1}. ${esc(q.text)}</legend>
@@ -280,8 +281,44 @@ function coursePractice(questions, {chapterId, pointId, preview}) {
     ${Number.isInteger(q.answer) ? `<details class="bank-solution"><summary>查看标准答案与解析</summary><p>标准答案：${String.fromCharCode(65+q.answer)}. ${esc(q.options[q.answer])}</p><p>${esc(q.explanation || "暂无解析")}</p></details>` : ""}</fieldset>`).join("");
   if (preview) return `<div class="quiz preview-quiz"><div class="questions">${items}</div></div>`;
   return `<form class="quiz" ${pointId ? `data-point="${esc(pointId)}"` : `data-chapter="${esc(chapterId)}"`}>
-    <div class="questions">${items}</div><div class="actions"><button class="primary" type="submit">${pointId ? "提交专项练习" : "提交本章练习"}</button></div>
+    <div class="questions">${items}</div><div class="actions"><button class="primary" type="submit">${submitLabel || (pointId ? "提交专项练习" : "提交本章练习")}</button></div>
     <div class="quiz-result" role="status"></div></form>`;
+}
+
+async function knowledgeReviewPage() {
+  if (user.role !== "student") throw new Error("请使用学生账号打开知识点复习");
+  const id = encodeURIComponent(params.get("announcement") || "");
+  const endpoint = `/api/announcements/${id}/knowledge-review`;
+  const review = await api(endpoint);
+  const source = review.source;
+  const material = !source ? "" : !source.available
+    ? `<p class="muted">${sourceLabel(source)} · 来源不可用</p>`
+    : source.job_id && source.page != null
+      ? `<a class="secondary" href="${esc(fileUrl(`/api/jobs/${encodeURIComponent(source.job_id)}/pages/${source.page}`))}" target="_blank" rel="noopener">${sourceLabel(source)} ↗</a>`
+      : link("course", sourceLabel(source), "secondary", {course:review.course_id, resource:source.resource_id});
+  const resultView = result => `<div class="result"><h2 tabindex="-1">复习已完成</h2>
+    <p>答对 ${result.correct_count} / ${result.total} 题，结果已反馈给任课教师。</p>
+    ${result.details.map((detail, index) => `<p>${detail.correct ? "✓" : "✗"} ${index + 1}. ${esc(detail.text)} · 正确答案：${esc(detail.options[detail.answer])}${detail.explanation ? `<small class="answer-explanation">${esc(detail.explanation)}</small>` : ""}</p>`).join("")}</div>`;
+  layout(`<div class="page-heading"><div><h1>${esc(review.title)}</h1><p class="muted">${esc(review.teacher)} · ${esc(review.course_name)}</p></div>
+    ${link("announcements", "返回公告", "secondary")}</div>
+    <section class="editor"><h2>教师讲评</h2><p>${esc(review.body).replace(/\n/g, "<br>")}</p>
+    ${material ? `<div class="actions">${material}</div>` : ""}</section>
+    <section class="learning-panel" id="knowledge-review-content" aria-live="polite">${review.result ? resultView(review.result)
+      : `<h2>知识点复习</h2><p class="muted">每人可提交一次。</p>${coursePractice(review.questions, {pointId:review.knowledge_review.point_id, submitLabel:"提交复习"})}`}</section>`,
+  review.title);
+  const content = root.querySelector("#knowledge-review-content");
+  const form = content.querySelector("form");
+  if (form) form.onsubmit = async event => {
+    event.preventDefault();
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    try {
+      const answers = Object.fromEntries([...new FormData(form)].map(([id, value]) => [id, Number(value)]));
+      content.innerHTML = resultView(await post(endpoint, {answers}));
+      content.querySelector("h2").focus();
+    } catch (error) { tell(error.message); }
+    finally { button.disabled = false; }
+  };
 }
 
 async function learningPage() {
@@ -651,6 +688,8 @@ async function render() {
   }
   const views = {"programming-advice":() => programmingAdvicePage(context(), params.get("run"), params.get("start") === "1"), "live-quiz":() => liveQuizPage(context()), analysis:() => analysisPage(context(), params.get("record"), params.get("start") === "1"), "ai-quiz":() => quizPage(context(), params.get("job"), params.get("run"), params.get("wait")), programming:() => programmingPage(context(), params.get("course"), params.get("question")), dashboard, teaching:() => teachingCoursesPage(context()), "class-students":() => classStudentsPage(context()), "learning-center":() => learningFilePage(context()), course:learningPage, "new-course":newCoursePage, "edit-course":editCoursePage, records:recordsPage, wrong:reviewPage, review:reviewPage, "review-center":reviewPage, profile:profilePage, account:accountPage, assignments:() => assignmentsPage(context()), "assignment-builder":() => assignmentBuilderPage(context()), "teaching-ai":() => teachingAiPage(context()), assignment:() => assignmentDetailPage(context()), gradebook:() => gradebookPage(context()), "student-detail":() => studentDetailPage(context()), announcements:() => announcementsPage(context())};
   if (page === "knowledge-graph") return knowledgeGraphPage(context());
+  if (page === "knowledge-feedback") return knowledgeFeedbackPage(context());
+  if (page === "knowledge-review") return knowledgeReviewPage();
   if (!views[page]) throw new Error("页面不存在");
   await views[page]();
 }

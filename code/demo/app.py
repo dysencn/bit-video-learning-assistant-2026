@@ -36,7 +36,8 @@ from .demo_examples import upgrade_demo_examples
 from .assignment_questions import (answers_visible, record_answers_visible, upgrade_independent_assignments, validate_questions)
 from .learning_metrics import (READING_THRESHOLD, build_profiles, scoped_reading_progress,
                                teacher_analytics as aggregate_teacher)
-from .knowledge_graph import build_graph_update, graph_view, mastery_plan_order, student_mastery
+from .knowledge_graph import (build_graph_update, evidence_view, graph_view, mastery_plan_order,
+                              review_diagnosis, student_mastery)
 from .enrollments import is_enrolled, matches_major, subject_key, upgrade_enrollments, replace_roster
 from .accounts import AccountStore, DEMO_STUDENT, DEMO_TEACHER
 from .summaries import SummaryManager, SummaryError, SUMMARY_CSP
@@ -1267,6 +1268,36 @@ def _active_programming(course):
 def _course_roster(course, students, _submissions, enrollments):
     """Current class members; historical submissions never imply current membership."""
     return [student for student in students if is_enrolled(course, student, enrollments)]
+
+
+def _assignment_class_work(assignment_id, course, submissions, students, enrollments):
+    roster = _course_roster(course, students, submissions, enrollments)
+    member_ids = {student["id"] for student in roster}
+    records = [record for record in submissions
+               if record.get("course_id") == course["id"] and record.get("assignment_id") == assignment_id
+               and record["student_id"] in member_ids]
+    submitted = {record["student_id"] for record in records}
+    missing = [{"id": student["id"], "name": student["name"]}
+               for student in roster if student["id"] not in submitted]
+    return roster, records, missing
+
+
+def _choice_details(questions, answers, point_names):
+    if not isinstance(answers, dict):
+        raise HTTPException(400, "答题数据格式不正确")
+    details = []
+    for question in questions:
+        selected = answers.get(question["id"])
+        if type(selected) is not int or not 0 <= selected < len(question["options"]):
+            raise HTTPException(400, "请完成所有题目并选择有效选项")
+        point_id = question.get("knowledge_point_id")
+        if not isinstance(point_id, str) or point_id not in point_names:
+            point_id = None
+        details.append({"question_id": question["id"], "selected": selected, "correct": selected == question["answer"],
+                        "answer": question["answer"], "text": question["text"], "options": question["options"],
+                        "chapter_id": question.get("chapter_id"), "explanation": question.get("explanation", ""),
+                        "knowledge_point_id": point_id, "knowledge_point_name": point_names.get(point_id, "未分类")})
+    return details
 
 
 def _assignment_window(assignment):
@@ -2653,9 +2684,6 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
                     raise HTTPException(400, "本教学班没有该知识点")
                 questions = [question for question in questions if question.get("knowledge_point_id") == point_id]
         answers = payload.get("answers", {})
-        if not isinstance(answers, dict):
-            raise HTTPException(400, "答题数据格式不正确")
-        details, correct = [], 0
         if not questions:
             raise HTTPException(400, "该章节尚未配置练习题")
         if chapter_id is None:
@@ -2663,20 +2691,8 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
             if len(question_chapters) == 1:
                 chapter_id = question_chapters.pop()
         point_names = {point["id"]: point["name"] for point in course.get("knowledge_points", [])}
-        for question in questions:
-            selected = answers.get(question["id"])
-            if type(selected) is not int or not 0 <= selected < len(question["options"]):
-                raise HTTPException(400, "请完成所有题目并选择有效选项")
-            is_correct = selected == question["answer"]
-            correct += int(is_correct)
-            point_id = question.get("knowledge_point_id")
-            if not isinstance(point_id, str) or point_id not in point_names:
-                point_id = None
-            details.append({"question_id": question["id"], "selected": selected, "correct": is_correct,
-                            "answer": question["answer"], "text": question["text"], "options": question["options"],
-                            "chapter_id": question.get("chapter_id"), "explanation": question.get("explanation", ""),
-                            "knowledge_point_id": point_id,
-                            "knowledge_point_name": point_names.get(point_id, "未分类")})
+        details = _choice_details(questions, answers, point_names)
+        correct = sum(detail["correct"] for detail in details)
         raw_score = round(correct / len(questions) * 100)
         now = datetime.now(timezone.utc)
         late, late_days, penalty = (False, 0, 0)
@@ -2843,10 +2859,8 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
 
     def teacher_assignment_view(assignment, course, submissions, students):
         state = _assignment_state(assignment)
-        roster = _course_roster(course, students, submissions, app.state.learning.data.get("enrollments", []))
-        member_ids = {student["id"] for student in roster}
-        records = [record for record in submissions if record.get("assignment_id") == assignment["id"]
-                   and record["student_id"] in member_ids]
+        roster, records, missing = _assignment_class_work(
+            assignment["id"], course, submissions, students, app.state.learning.data.get("enrollments", []))
         submitted = {record["student_id"] for record in records}
         latest_by_student = {student_id: _pick_submission([record for record in records
                                                            if record["student_id"] == student_id], "latest")
@@ -2857,12 +2871,11 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
                               if chapter["id"] == assignment.get("chapter_id")), "自选题组")
         return {**assignment, "course_name": course["title"] + (" · " + course["teaching_class"] if course.get("teaching_class") else ""), "chapter_title": chapter_title,
                 "state": state, "student_count": len(roster), "submitted_count": len(submitted),
-                "missing_count": len([student for student in roster if student["id"] not in submitted]),
+                "missing_count": len(missing),
                 "late_count": len([record for record in latest_by_student.values() if record and record.get("late")]),
                 "average_score": round(sum(scores) / len(scores)) if scores else None,
                 "grades_released": bool(assignment.get("grades_released_at")) or assignment.get("grade_release") == "immediate",
-                "missing_students": [{"id": student["id"], "name": student["name"]}
-                                     for student in roster if student["id"] not in submitted]}
+                "missing_students": missing}
 
     def student_assignment_view(assignment, course, records):
         state = _assignment_state(assignment)
@@ -2980,11 +2993,11 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         store = request.app.state.learning
         students = request.app.state.accounts.students()
         with store.lock:
-            roster = _course_roster(course, students, store.data["submissions"], app.state.learning.data.get("enrollments", []))
+            roster, class_records, _ = _assignment_class_work(
+                assignment_id, course, store.data["submissions"], students, store.data.get("enrollments", []))
             rows = []
             for student in roster:
-                records = [record for record in store.data["submissions"]
-                           if record.get("assignment_id") == assignment_id and record["student_id"] == student["id"]]
+                records = [record for record in class_records if record["student_id"] == student["id"]]
                 latest = _pick_submission(records, "latest")
                 best = _pick_submission(records, "best")
                 rows.append({"student_id": student["id"], "student": student["name"],
@@ -3349,9 +3362,24 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
                      "read_count": len(announcement.get("read_by", []))})
         if student_id is not None:
             view["read"] = student_id in announcement.get("read_by", [])
+        if announcement.get("assignment_id"):
+            view["assignment_id"] = announcement["assignment_id"]
+        review = announcement.get("knowledge_review")
+        if review:
+            summary = {"point_id": review["point_id"], "point_name": review["point_name"],
+                       "question_count": len(review["questions"])}
+            if student_id is None:
+                results = review["results"].values()
+                summary.update({"completed_count": len(results),
+                                "correct_count": sum(result["correct_count"] for result in results),
+                                "answer_count": sum(result["total"] for result in results)})
+            else:
+                summary["completed"] = student_id in review["results"]
+            view["knowledge_review"] = summary
         return view
 
-    def create_announcement(request, course, payload, teacher):
+    def create_announcement(request, course, payload, teacher, *, recipients=None,
+                            assignment_id=None, knowledge_review=None):
         title = str(payload.get("title", "")).strip()
         body = str(payload.get("body", "")).strip()
         if not title:
@@ -3363,20 +3391,30 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         if len(body) > 5000:
             raise HTTPException(400, "公告内容最多 5000 个字符")
         audience = payload.get("audience", "all")
-        if audience not in {"all", "non_submitters", "at_risk"}:
+        if audience not in {"all", "non_submitters", "at_risk"} and not (knowledge_review and audience == "incorrect"):
             raise HTTPException(400, "请选择有效的公告受众")
         store = request.app.state.learning
-        students = request.app.state.accounts.students()
         with store.lock:
-            recipients = _announcement_recipients(course, store.data["submissions"], students, audience, app.state.learning.data.get("enrollments", []))
+            if recipients is None:
+                recipients = _announcement_recipients(course, store.data["submissions"], app.state.accounts.students(),
+                                                      audience, store.data.get("enrollments", []))
             if not recipients:
                 raise HTTPException(400, "当前受众中没有符合条件的学生")
             announcement = {"id": uuid.uuid4().hex[:12], "course_id": course["id"],
                             "teacher_id": teacher["id"], "title": title, "body": body,
                             "audience": audience, "recipient_ids": recipients, "read_by": [],
                             "pinned": bool(payload.get("pinned")), "created_at": LearningStore.now()}
-            store.data.setdefault("announcements", []).insert(0, announcement)
-            store.save()
+            if assignment_id:
+                announcement["assignment_id"] = assignment_id
+            if knowledge_review:
+                announcement["knowledge_review"] = knowledge_review
+            announcements = store.data.setdefault("announcements", [])
+            announcements.insert(0, announcement)
+            try:
+                store.save()
+            except OSError:
+                announcements.pop(0)
+                raise HTTPException(507, "公告保存失败，请检查磁盘后重试") from None
         return announcement_view(announcement, course)
 
     @app.post("/api/courses/{course_id}/announcements", status_code=201)
@@ -3455,19 +3493,150 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
                 store.save()
             return announcement_view(announcement, course, student["id"])
 
-    @app.post("/api/courses/{course_id}/assignments/{assignment_id}/remind")
-    async def remind_assignment(request: Request, course_id: str, assignment_id: str):
-        teacher = require_role(request, "teacher")
+    def assignment_reminder(request, course_id, assignment_id):
         course = editable_course(request, course_id)
         assignment = find_assignment(request, course, assignment_id)
         if assignment.get("status") == "archived":
             raise HTTPException(404, "作业不存在")
+        if course.get("status") != "published" or assignment.get("status") != "published":
+            raise HTTPException(409, "发布教学班和作业后才能催交")
+        data = request.app.state.learning.data
+        _, _, missing = _assignment_class_work(
+            assignment_id, course, data["submissions"], app.state.accounts.students(), data.get("enrollments", []))
+        return course, assignment, missing
+
+    @app.get("/api/courses/{course_id}/assignments/{assignment_id}/remind")
+    async def preview_assignment_reminder(request: Request, course_id: str, assignment_id: str):
+        with request.app.state.learning.lock:
+            _, assignment, missing = assignment_reminder(request, course_id, assignment_id)
+            return {"title": assignment["title"], "recipients": missing}
+
+    @app.post("/api/courses/{course_id}/assignments/{assignment_id}/remind")
+    async def remind_assignment(request: Request, course_id: str, assignment_id: str):
+        teacher = require_role(request, "teacher")
         payload = await json_object(request)
-        due = _parse_datetime(assignment.get("due_at"), "作业截止时间")
-        due_text = due.astimezone().strftime("%Y-%m-%d %H:%M") if due else "即将截止"
-        body = str(payload.get("body", "")).strip() or f"作业《{assignment['title']}》将于 {due_text} 截止，请尚未提交的同学尽快完成。"
-        return create_announcement(request, course, {"title": f"作业提醒：{assignment['title']}", "body": body,
-                                                      "audience": "non_submitters", "pinned": False}, teacher)
+        with request.app.state.learning.lock:
+            course, assignment, missing = assignment_reminder(request, course_id, assignment_id)
+            recipients = [student["id"] for student in missing]
+            expected = payload.get("expected_recipient_ids")
+            if expected is not None:
+                if not isinstance(expected, list) or any(not isinstance(item, str) for item in expected):
+                    raise HTTPException(400, "收件人预览格式无效")
+                if set(expected) != set(recipients):
+                    raise HTTPException(409, "未交名单已变化，请重新核对收件人")
+            due = _parse_datetime(assignment.get("due_at"), "作业截止时间")
+            due_text = due.astimezone().strftime("%Y-%m-%d %H:%M") if due else "请查看作业详情"
+            title = assignment["title"]
+            body = str(payload.get("body", "")).strip() or f"作业《{title}》尚未收到你的提交。截止时间：{due_text}。请查看作业详情。"
+            return create_announcement(request, course, {"title": f"作业提醒：{title}"[:100], "body": body,
+                                                          "audience": "non_submitters"}, teacher,
+                                       recipients=recipients, assignment_id=assignment_id)
+
+    def knowledge_review_context(request, course_id, point_id):
+        course = owned_course(request, course_id)
+        point = next((point for point in course.get("knowledge_points", []) if point["id"] == point_id), None)
+        if point is None:
+            raise HTTPException(404, "本教学班没有该知识点")
+        data = request.app.state.learning.data
+        roster = _course_roster(course, app.state.accounts.students(), data["submissions"], data.get("enrollments", []))
+        members = [student["id"] for student in roster]
+        participants, incorrect, distribution = review_diagnosis(course_id, point_id, set(members), data["submissions"])
+        questions = [question for question in _active_questions(course) if question.get("knowledge_point_id") == point_id]
+        resources = {resource["id"]: resource for resource in course.get("resources", [])}
+        sources = [(source, evidence_view(source, resources, app.state.jobs.get))
+                   for source in (course.get("knowledge_graph") or {}).get("evidence", [])
+                   if source["knowledge_point_id"] == point_id]
+        return course, point, members, participants, incorrect, distribution, questions, sources
+
+    @app.get("/api/courses/{course_id}/knowledge-points/{point_id}/reviews")
+    async def list_knowledge_reviews(request: Request, course_id: str, point_id: str):
+        store = request.app.state.learning
+        with store.lock:
+            course, point, members, participants, incorrect, distribution, questions, sources = (
+                knowledge_review_context(request, course_id, point_id))
+            history = [announcement_view(item, course) for item in store.data.get("announcements", [])
+                       if item.get("course_id") == course_id
+                       and (item.get("knowledge_review") or {}).get("point_id") == point_id]
+            return {"point": point, "published": course["status"] == "published",
+                    "student_count": len(members), "participant_count": participants, "incorrect_count": len(incorrect),
+                    "distribution": distribution, "question_count": len(questions),
+                    "sources": [view for _, view in sources if view["available"]], "history": history}
+
+    @app.post("/api/courses/{course_id}/knowledge-points/{point_id}/reviews", status_code=201)
+    async def publish_knowledge_review(request: Request, course_id: str, point_id: str):
+        teacher = require_role(request, "teacher")
+        payload = await json_object(request)
+        with request.app.state.learning.lock:
+            course, point, members, _, incorrect, _, questions, sources = (
+                knowledge_review_context(request, course_id, point_id))
+            if course["status"] != "published":
+                raise HTTPException(409, "发布教学班后才能发送讲评")
+            if not questions:
+                raise HTTPException(409, "请先为该知识点启用至少一道自主练习题")
+            audience = payload.get("audience")
+            if audience not in ("all", "incorrect"):
+                raise HTTPException(400, "请选择讲评受众")
+            source = None
+            if payload.get("source") is not None:
+                selection = payload["source"]
+                if not isinstance(selection, dict) or (selection.get("page") is not None
+                                                       and type(selection["page"]) is not int):
+                    raise HTTPException(400, "讲评材料格式无效")
+                source = next((source for source, view in sources if view["available"]
+                               and source["resource_id"] == selection.get("resource_id")
+                               and source["page"] == selection.get("page")), None)
+                if source is None:
+                    raise HTTPException(400, "请选择该知识点仍可访问的关联材料")
+            recipients = members if audience == "all" else [member for member in members if member in incorrect]
+            review = {"point_id": point_id, "point_name": point["name"], "source": deepcopy(source),
+                      "questions": deepcopy(questions), "results": {}}
+            return create_announcement(request, course, {**payload, "title": f"知识点讲评 · {point['name']}"[:100]},
+                                       teacher, recipients=recipients, knowledge_review=review)
+
+    def student_knowledge_review(request, announcement_id, student):
+        store = request.app.state.learning
+        announcement = next((item for item in store.data.get("announcements", [])
+                             if item["id"] == announcement_id and item.get("knowledge_review")
+                             and student["id"] in item.get("recipient_ids", [])), None)
+        course = store.course(announcement["course_id"]) if announcement else None
+        if not course or course["status"] != "published" or not accepts_student(course, student):
+            raise HTTPException(404, "讲评不存在")
+        return course, announcement, announcement["knowledge_review"]
+
+    @app.get("/api/announcements/{announcement_id}/knowledge-review")
+    async def get_student_knowledge_review(request: Request, announcement_id: str):
+        student = require_role(request, "student")
+        with request.app.state.learning.lock:
+            course, announcement, review = student_knowledge_review(request, announcement_id, student)
+            source = review.get("source")
+            resources = {resource["id"]: resource for resource in course.get("resources", [])}
+            return {**announcement_view(announcement, course, student["id"]),
+                    "source": evidence_view(source, resources, app.state.jobs.get) if source else None,
+                    "questions": [{key: question[key] for key in ("id", "text", "options")}
+                                  for question in review["questions"]],
+                    "result": review["results"].get(student["id"])}
+
+    @app.post("/api/announcements/{announcement_id}/knowledge-review")
+    async def submit_knowledge_review(request: Request, announcement_id: str):
+        student = require_role(request, "student")
+        payload = await json_object(request)
+        store = request.app.state.learning
+        with store.lock:
+            _, _, review = student_knowledge_review(request, announcement_id, student)
+            student_id = student["id"]
+            if student_id in review["results"]:
+                return review["results"][student_id]
+            details = _choice_details(review["questions"], payload.get("answers"),
+                                      {review["point_id"]: review["point_name"]})
+            result = {"submitted_at": LearningStore.now(), "total": len(details),
+                      "correct_count": sum(detail["correct"] for detail in details), "details": details}
+            review["results"][student_id] = result
+            try:
+                store.save()
+            except OSError:
+                review["results"].pop(student_id)
+                raise HTTPException(507, "复习结果保存失败，请重试") from None
+            return result
 
     # ---- 课堂抢答：SSE 实时同步，不计入正式成绩 ----
     def live_quiz_access(request, quiz_id):

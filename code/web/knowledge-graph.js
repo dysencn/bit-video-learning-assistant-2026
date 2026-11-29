@@ -77,7 +77,7 @@ function graphColumns(nodes, edges) {
   return columns;
 }
 
-function sourceLabel(source) {
+export function sourceLabel(source) {
   if (source.page == null) return esc(source.name);
   const time = Math.floor(source.timestamp ?? 0);
   const stamp = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, "0")}`;
@@ -248,8 +248,8 @@ export async function knowledgeGraphPage(ctx, initialPoint) {
     now.setHours(23, 59, 59, 999);
     const reviewLink = !teacher && point.pending_review_count ? link("review-center", "查看错题与复习", "secondary",
       {course:courseId, knowledge_point_id:id, tab:new Date(point.next_review_at) <= now ? "today" : "all"}) : "";
-    const announcement = teacher && course.status === "published"
-      ? link("announcements", "发布知识点讲评", "secondary", {course:courseId, knowledge_point:point.name}) : "";
+    const announcement = teacher && course.status !== "draft"
+      ? link("knowledge-feedback", "讲评与复习反馈", "secondary", {course:courseId, point:id}) : "";
     const mastery = point.mastery;
     const practice = mastery?.question_count
       ? link("course", `${icon("check")}专项练习`, "primary", {course:courseId, point:id}) : "";
@@ -292,4 +292,77 @@ export async function knowledgeGraphPage(ctx, initialPoint) {
   };
   root.querySelector("#refresh-graph").onclick = () => reload().catch(error => tell(error.message));
   if (graph.editable && active) editor(ctx, graph, course, jobs, reload);
+}
+
+export async function knowledgeFeedbackPage(ctx) {
+  const {api, post, layout, link, params, root, date} = ctx;
+  const courseId = params.get("course") || "";
+  const pointId = params.get("point") || "";
+  const base = `/api/courses/${encodeURIComponent(courseId)}`;
+  const endpoint = `${base}/knowledge-points/${encodeURIComponent(pointId)}/reviews`;
+  const [course, data] = await Promise.all([api(base), api(endpoint)]);
+  const title = `${data.point.name} · 讲评与复习反馈`;
+  const canPublish = data.published && data.question_count > 0 && data.student_count > 0;
+  const results = data.history.map(item => {
+    const review = item.knowledge_review;
+    const accuracy = review.answer_count ? `${Math.round(100 * review.correct_count / review.answer_count)}%` : "—";
+    return `<article class="announcement-card"><div class="announcement-card-head">
+      <span class="tag neutral">${item.audience === "all" ? "全班" : "答错学生"} · ${review.question_count} 题</span><small>${esc(date(item.created_at))}</small></div>
+      <p>${esc(item.body).replace(/\n/g, "<br>")}</p><div class="announcement-meta">
+      <span>收件 ${item.recipient_count} 人</span><span>已读 ${item.read_count} 人</span>
+      <span>完成 ${review.completed_count} / ${item.recipient_count} 人</span>
+      <span>答对 ${review.correct_count} / ${review.answer_count} 题 · 正确率 ${accuracy}</span></div></article>`;
+  }).join("");
+  const distribution = data.distribution.map(item => `<article class="announcement-card"><h3>${esc(item.text)}</h3>
+    <p class="muted">${item.counts.reduce((total, count) => total + count, 0)} 人作答 · ${item.wrong_count} 人答错</p>
+    <ol class="graph-source-list" type="A">${item.options.map((option, index) => `<li>
+      ${esc(option)} · ${item.counts[index]} 人 ${item.answer === index ? '<span class="tag published">正确选项</span>' : ""}</li>`).join("")}</ol>
+    </article>`).join("");
+  layout(`${workspaceNav(ctx, course, "knowledge-graph")}
+    <div class="page-heading"><div><h1>${esc(title)}</h1></div>
+    <div class="actions">${link("knowledge-graph", "返回学习顺序", "secondary", {course:courseId, point:pointId})}
+    <button type="button" class="ghost" id="refresh-knowledge-feedback">${icon("refresh")}刷新</button></div></div>
+    <section class="editor"><div class="section-title"><h2>选项分布</h2></div>
+    <p class="muted">全班 ${data.student_count} 人，已作答 ${data.participant_count} 人，其中 ${data.incorrect_count} 人有错题。每人每题取最近一次自主练习作答。</p>
+    <div class="announcement-list">${distribution || '<p class="muted">暂无可统计的选项记录。</p>'}</div></section>
+    <section class="editor"><div class="section-title"><h2>发布定向讲评</h2></div>
+    ${canPublish ? `<form id="knowledge-feedback-form"><label>讲评内容<textarea name="body" maxlength="5000" required></textarea></label>
+    <div class="editor-fields"><label>受众<select name="audience"><option value="all">全班 · ${data.student_count} 人</option>
+    <option value="incorrect" ${data.incorrect_count ? "" : "disabled"}>该知识点答错的学生 · ${data.incorrect_count} 人</option></select></label>
+    <label>关联材料<select name="source"><option value="">无需附加材料</option>${data.sources.map((source, index) =>
+      `<option value="${index}">${sourceLabel(source)}</option>`).join("")}</select></label></div>
+    <p class="muted">学生会收到站内公告，复习包含当前知识点的 ${data.question_count} 道自主练习题，每人可提交一次。</p>
+    <div class="actions"><button type="submit" class="primary">发布讲评</button></div></form>`
+    : `<p class="muted">${!data.published ? "教学班发布后可以发送讲评。" : !data.student_count ? "请先添加班级学生。" : "请先为该知识点启用至少一道自主练习题。"}</p>`}</section>
+    <section class="editor" id="knowledge-feedback-history"><div class="section-title"><h2>复习反馈</h2></div>
+    <div class="announcement-list">${results || '<p class="muted">暂无已发布的讲评。</p>'}</div></section>`, title);
+  const refresh = root.querySelector("#refresh-knowledge-feedback");
+  refresh.onclick = async () => {
+    refresh.disabled = true;
+    try { await knowledgeFeedbackPage(ctx); }
+    catch (error) { ctx.tell(error.message); }
+    finally { refresh.disabled = false; }
+  };
+  const form = root.querySelector("#knowledge-feedback-form");
+  if (form) form.onsubmit = async event => {
+    event.preventDefault();
+    const button = form.querySelector('[type="submit"]');
+    const values = new FormData(form);
+    const material = values.get("source");
+    const source = material === "" ? null : data.sources[Number(material)];
+    button.disabled = refresh.disabled = true;
+    try {
+      const item = await post(endpoint, {body:values.get("body"), audience:values.get("audience"),
+        source:source ? {resource_id:source.resource_id, page:source.page} : null});
+      form.reset();
+      try {
+        await knowledgeFeedbackPage(ctx);
+        root.querySelector("#knowledge-feedback-history").scrollIntoView({block:"nearest"});
+        ctx.tell(`讲评已发给 ${item.recipient_count} 人`);
+      } catch {
+        ctx.tell(`讲评已发给 ${item.recipient_count} 人。反馈暂未刷新，请点击刷新。`);
+      }
+    } catch (error) { ctx.tell(error.message); }
+    finally { button.disabled = refresh.disabled = false; }
+  };
 }

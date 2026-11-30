@@ -1,6 +1,7 @@
 import {esc} from "/static/ui.js";
 import {analysisLink} from "/static/analysis.js";
 import {questionAction, mountQuestionActions} from "/static/ai-quiz-actions.js";
+import {resourceButton} from '/static/my-resources.js';
 
 export const quizActive = new Set(["preparing", "generating", "validating", "saving"]);
 const modeNames = {combined:"PPT + 演讲文字", slides:"仅 PPT", transcript:"仅演讲文字", document:"上传文档"};
@@ -25,6 +26,7 @@ export function mountQuizControls({api, user, config, ensureApiKey, onJob}) {
     $("quiz-generate").textContent = active ? "正在出题…" : ["failed", "interrupted"].includes(state.status) ? "重试出题" : "一键出题";
     $("quiz-generate").title = option.reason || "使用已保存总结的同类材料生成 10 道单选题";
     $("quiz-guide").textContent = option.ready ? `出题依据：${modeNames[option.mode]}，与当前保存的总结一致。首次出题会调用 DeepSeek API。` : option.reason;
+    $("library-quiz").innerHTML=state.available&&state.status==="completed"?resourceButton({source:"ai_quiz",job_id:job.id,quiz_id:state.generation_id},"题组加入我的资源"):"";
     $("quiz-view").hidden = !state.available;
     $("quiz-view").href = job ? exerciseUrl(user, job.id) : "#";
     $("quiz-view").title = state.available_mode ? `已有练习依据：${modeNames[state.available_mode]}` : "打开已保存的练习";
@@ -137,7 +139,7 @@ export async function quizPage(ctx, jobId, runId, waiting) {
   function renderQuiz(quiz, job) {
     const questions = quiz.questions;
     root.querySelector("h1").textContent = quiz.title;
-    content.innerHTML = `<p class="muted">${esc(job.filename)} · ${esc(modeNames[quiz.source_mode])} · 10 道单选题，每题 10 分</p><p class="muted">题目由 DeepSeek 根据课程材料生成，请结合原课核对题意与解析。</p><section id="ai-quiz-actions" class="study-note" aria-label="AI 题目操作"></section><form id="ai-quiz-form" class="quiz"><div class="questions">${questions.map((q,i) => `<fieldset class="question"><legend>${i+1}. ${esc(q.text)}</legend>${q.options.map((option,oi) => `<label class="option"><input type="radio" name="${esc(q.id)}" value="${oi}" required> ${String.fromCharCode(65+oi)}. ${esc(option)}</label>`).join("")}${questionAction(q, user.role)}</fieldset>`).join("")}</div><div class="actions"><button class="primary" type="submit">提交并查看得分</button><button class="secondary" type="button" id="ai-quiz-reset">重新作答</button></div><div id="ai-quiz-result" class="quiz-result" role="status"></div></form>`;
+    content.innerHTML = `<p class="muted">${esc(job.filename)} · ${esc(modeNames[quiz.source_mode])} · 10 道单选题，每题 10 分</p><p class="muted">题目由 DeepSeek 根据课程材料生成，请结合原课核对题意与解析。</p><div class="library-job-actions">${resourceButton({source:"ai_quiz",job_id:jobId,quiz_id:quiz.id},"整组题目加入我的资源")}</div><section id="ai-quiz-actions" class="study-note" aria-label="AI 题目操作"></section><form id="ai-quiz-form" class="quiz"><div class="questions">${questions.map((q,i) => `<fieldset class="question"><legend>${i+1}. ${esc(q.text)}</legend>${q.options.map((option,oi) => `<label class="option"><input type="radio" name="${esc(q.id)}" value="${oi}" required> ${String.fromCharCode(65+oi)}. ${esc(option)}</label>`).join("")}${questionAction(q, user.role)}${resourceButton({source:"ai_quiz",job_id:jobId,quiz_id:quiz.id,question_id:q.id})}</fieldset>`).join("")}</div><div class="actions"><button class="primary" type="submit">提交并查看得分</button><button class="secondary" type="button" id="ai-quiz-reset">重新作答</button></div><div id="ai-quiz-result" class="quiz-result" role="status"></div></form>`;
     const form = root.querySelector("#ai-quiz-form"), result = root.querySelector("#ai-quiz-result");
     mountQuestionActions({ctx, quiz, jobId, request:read}).catch(error => {
       root.querySelector("#ai-quiz-actions").textContent = `题目操作暂不可用：${error.message}，请刷新后重试。`;

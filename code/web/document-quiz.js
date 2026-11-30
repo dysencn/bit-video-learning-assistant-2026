@@ -1,6 +1,7 @@
 import {esc} from '/static/ui.js';
 import {ensureApiKey, openApiKeyDialog} from '/static/ai-key.js';
 import {quizActive} from '/static/ai-quiz.js';
+import {resourceButton} from '/static/my-resources.js';
 
 export function mountDocumentQuiz({api, config, user}) {
   const $ = id => document.getElementById('document-'+id);
@@ -26,6 +27,7 @@ export function mountDocumentQuiz({api, config, user}) {
     $('file').disabled=uploading||submitting||busy;
     $('selected').textContent=job?`${job.filename} · ${job.result?`${job.result.section_count} 段/页 · ${job.result.char_count} 字 · ${job.result.image_count} 张图片`:'正在准备文档'}`:'请选择文档并上传。';
     $('view').hidden=!state.available;$('view').href=job?url(job.id):'#';
+    $('library').innerHTML=state.available&&state.status==='completed'?resourceButton({source:'ai_quiz',job_id:job.id,quiz_id:state.generation_id},'题组加入我的资源'):'';
     if(!job||uploading)return;
     $('status').hidden=false;
     $('message').textContent=state.status?state.message:job.message;

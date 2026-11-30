@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/static/knowledge-graph.css">
   <link rel="stylesheet" href="/static/learning-plan.css">
   <link rel="stylesheet" href="/static/document-quiz.css">
+  <link rel="stylesheet" href="/static/my-resources.css">
   <script src="/static/app.js" type="module"></script>
 </head>
 <body>
@@ -39,6 +40,7 @@
           <label class="document-picker">选择课程文档<input id="document-file" type="file" accept=".docx,.pptx,.pdf,.doc,.ppt"></label>
           <p class="local-note">最多 50 MB；PDF / PPT 最多 80 页。旧版 DOC/PPT 需本机 LibreOffice，或另存为 DOCX/PPTX/PDF。图表较多的课件建议导出为 PDF。</p>
           <div class="summary-actions"><button type="button" class="button secondary" id="document-upload" disabled>上传文档</button><button type="button" class="button primary" id="document-generate" disabled>一键出题</button><a class="button secondary" id="document-view" target="_blank" rel="noopener" hidden>打开练习 ↗</a></div>
+          <div id="document-library" class="library-job-actions"></div>
           <button class="key-settings" id="document-key" type="button">设置 / 更换 API 密钥</button>
           <p id="document-selected" class="summary-note" role="status">请选择文档并上传。</p>
           <div id="document-status" hidden aria-live="polite"><progress id="document-progress" max="100" value="0" aria-label="文档上传与出题进度"></progress><p id="document-message"></p></div>
@@ -64,6 +66,7 @@
             <a class="download-link" id="audio-download" href="#" download><span><b>课程音频 MP3</b><small>可独立播放，方便回听</small></span><span>保存 ↓</span></a>
             <a class="download-link" id="zip-download" href="#" download><span><b>全部课件 JPG</b><small>图片压缩包，保留清晰原图</small></span><span>保存 ↓</span></a>
           </div>
+          <div id="library-job-files" class="library-job-actions"></div>
           <div id="pptx-status" hidden role="status"><progress id="pptx-progress" aria-label="正在导出 PPTX"></progress><p id="pptx-message"></p></div>
           <p class="save-note">保存位置由浏览器决定；可在浏览器下载设置中开启“每次询问保存位置”。</p>
         </div>
@@ -71,6 +74,7 @@
           <span class="eyebrow">讯飞 · 课程录音</span><h3 id="transcription-title">把课程录音转成文字</h3>
           <p class="summary-note">将已提取的音频发送给科大讯飞识别，生成带时间定位的文字稿。调用可能使用讯飞服务额度。</p>
           <div class="summary-actions"><button id="transcription-generate" class="button primary">生成录音文字稿</button><a id="transcription-view" class="button secondary" href="#" target="_blank" rel="noopener" hidden>查看文字稿 ↗</a><a id="transcription-html" class="button secondary" href="#" download hidden>下载 HTML ↓</a><a id="transcription-txt" class="button secondary" href="#" download hidden>下载 TXT ↓</a></div>
+          <div id="library-transcript" class="library-job-actions"></div>
           <button id="transcription-key" class="key-settings" type="button">设置 / 更换讯飞凭据</button>
           <div id="transcription-status" hidden role="status" aria-live="polite"><p id="transcription-message"></p><progress id="transcription-progress" max="100" value="0" aria-label="录音转文字进度"></progress><small id="transcription-detail"></small></div>
         </section>
@@ -86,6 +90,7 @@
           <button id="summary-prerequisite" class="key-settings" type="button">去完成前置步骤 ↑</button>
           <p id="summary-source" class="summary-note" hidden></p>
           <div class="summary-actions"><button id="summary-generate" class="button primary">生成课程总结</button><a id="summary-view" class="button secondary" href="#" target="_blank" rel="noopener" hidden>查看课程总结 ↗</a><a id="summary-download" class="button secondary" href="#" download hidden>下载总结 HTML ↓</a><button id="summary-regenerate" class="button secondary" hidden>重新生成</button><button id="summary-delete" class="button danger" hidden>删除总结</button></div>
+          <div id="library-summary" class="library-job-actions"></div>
           <button id="summary-key" class="key-settings" type="button">设置 / 更换 API 密钥</button>
           <div id="summary-status" hidden role="status" aria-live="polite"><p id="summary-message"></p><progress id="summary-progress" max="100" value="0" aria-label="课程总结生成进度"></progress><small id="summary-detail"></small></div>
         </section>
@@ -94,6 +99,7 @@
           <p class="summary-note">沿用已保存总结的材料来源，生成 10 道单选题。校验通过后在新标签页作答，每题 10 分，提交后查看解析。</p>
           <p id="quiz-guide" class="summary-guide">请先成功生成课程总结。</p>
           <div class="summary-actions"><button id="quiz-generate" class="button primary" disabled>一键出题</button><a id="quiz-view" class="button secondary" href="#" target="_blank" rel="noopener" hidden>打开练习 ↗</a></div>
+          <div id="library-quiz" class="library-job-actions"></div>
           <div id="quiz-status" hidden role="status" aria-live="polite"><p id="quiz-message"></p><progress id="quiz-progress" max="100" value="0" aria-label="AI 出题进度"></progress><small id="quiz-detail"></small></div>
         </section>
         <div id="error" class="error-box" hidden role="alert"></div>

@@ -51,6 +51,8 @@ from .programming_ai import LABELS as CODE_AI_LABELS, prompt_for as code_ai_prom
 from .live_quizzes import LiveQuizManager, LiveQuizError
 from .quizzes import QuizManager, ACTIVE as QUIZ_ACTIVE
 from .documents import DocumentManager, EXTENSIONS as DOCUMENT_EXTENSIONS, MAX_BYTES as DOCUMENT_MAX_BYTES
+from .resources import ResourceStore, register_resource_routes
+from .resource_knowledge import KnowledgeManager
 from .analyses import AnalysisManager
 
 # Windows 下 Python 的 mimetypes 会把 .js 识别为 text/plain，浏览器会拒绝执行
@@ -109,6 +111,7 @@ FEATURES = {
     "ai_quiz": True, "ai_quiz_actions": True, "ai_analysis": True, "python_ai_advice": True,
     "c_programming": True, "c_ai_advice": True,
     "document_quiz": True,
+    "my_resources": True,
     "teacher_content": True, "assignments": True, "gradebook": True, "announcements": True,
     "teacher_workspace": True, "teaching_classes": True, "professional_classes": True,
     "assignment_practice_progress": True, "live_quiz": True, "independent_assignments": True,
@@ -1628,6 +1631,8 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         app.state.transcriptions = TranscriptionManager(app.state.jobs)
         app.state.accounts = AccountStore(jobs_root.parent / "accounts.json")
         app.state.learning = LearningStore(jobs_root.parent / "learning-platform.json")
+        app.state.resources = ResourceStore(jobs_root.parent / "resources")
+        app.state.resource_knowledge = KnowledgeManager(app.state.resources)
         app.state.analyses = AnalysisManager(jobs_root.parent / "analyses")
         app.state.code_analyses = AnalysisManager(jobs_root.parent / "programming-analyses")
         app.state.programming = ProgrammingManager(app.state.learning)
@@ -1649,6 +1654,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         if history_enabled and upgrade_demo_examples(store.data, app.state.accounts.users, record_event):
             store.save()
         yield
+        app.state.resource_knowledge.close()
         app.state.programming.close()
         app.state.documents.close()
         app.state.code_analyses.close()
@@ -1673,9 +1679,11 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
                 return JSONResponse({"detail": "页面会话已过期，请刷新页面"}, status_code=403)
             # Drain small JSON control requests before an early permission/error response.
             # Otherwise Windows can reset the connection while unread request bytes remain.
-            # Binary video uploads keep their original streaming path.
+            # Drain small library uploads too so invalid extensions produce a readable
+            # error on Windows; large document/video uploads remain streaming.
             length = request.headers.get("content-length", "")
-            if (request.headers.get("content-type", "").split(";", 1)[0].strip().lower() == "application/json"
+            if ((request.headers.get("content-type", "").split(";", 1)[0].strip().lower() == "application/json"
+                 or request.url.path == "/api/my-resources/upload")
                     and length.isdecimal() and 0 < int(length) <= 1024**2):
                 await request.body()
         response = await call_next(request)
@@ -1803,8 +1811,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         # 学生只看本专业组内的已发布课程。
         return [c for c in courses if accepts_student(c, user)]
 
-    @app.get("/api/courses/{course_id}")
-    async def get_course(request: Request, course_id: str):
+    def resource_visible_course(request, course_id):
         user = request.app.state.accounts.current(request)
         course = request.app.state.learning.course(course_id)
         own = course and user["role"] == "teacher" and course["teacher_id"] == user["id"]
@@ -1814,6 +1821,10 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         if not own and user["role"] == "student" and not accepts_student(course, user):
             raise HTTPException(404, "课程不存在或尚未发布")
         return request.app.state.learning.public_course(course, include_answers=bool(own), bank_answers=user["role"] == "student")
+
+    @app.get("/api/courses/{course_id}")
+    async def get_course(request: Request, course_id: str):
+        return resource_visible_course(request, course_id)
 
     @app.get("/api/courses/{course_id}/preview")
     async def preview_course(request: Request, course_id: str):
@@ -4608,5 +4619,6 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
             raise HTTPException(404, "图片已被移走或删除")
         return FileResponse(path, media_type="image/jpeg")
 
+    register_resource_routes(app, find_job, resource_visible_course, accepts_student, json_object)
     app.mount("/static", StaticFiles(directory=ROOT / "web"), name="static")
     return app

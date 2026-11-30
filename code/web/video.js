@@ -1,6 +1,7 @@
 import { ensureApiKey, openApiKeyDialog } from "/static/ai-key.js";
 import { ensureXfyunCredentials, openXfyunDialog } from "/static/xfyun-key.js";
 import {mountQuizControls, quizActive} from "/static/ai-quiz.js";
+import {resourceButton} from '/static/my-resources.js';
 
 export function mountVideo(config, user, fileUrl) {
 
@@ -72,6 +73,7 @@ function transcriptionView(job) {
   const state = job.transcription || {};
   const active = transcriptionActive.has(state.status);
   const available = !!state.available && state.status === "completed";
+  $("library-transcript").innerHTML = available ? ['html','txt'].map(ext=>resourceButton({source:'job',job_id:job.id,kind:'transcript_'+ext},'加入我的资源（'+ext.toUpperCase()+'）')).join(' ') : '';
   const visible = job.status === "completed" && !!job.result?.audio;
   $("transcription-section").hidden = !visible;
   $("transcription-generate").hidden = available || job.owner_id !== user.id;
@@ -146,6 +148,7 @@ function summaryView(job) {
   }
   const active = summaryActive.has(state.status);
   const available = state.available ?? state.status === "completed";
+  $("library-summary").innerHTML = available ? resourceButton({source:'job',job_id:job.id,kind:'summary'}) : '';
   $("summary-section").hidden = false;
   for (const button of document.querySelectorAll("[data-summary-mode]")) {
     const mode = button.dataset.summaryMode, option = summaryOption(mode);
@@ -287,6 +290,7 @@ function showJob(job) {
     return;
   }
   const result = job.result;
+  $("library-job-files").innerHTML = ['pdf','pptx'].map(kind=>resourceButton({source:'job',job_id:job.id,kind},'课件 '+kind.toUpperCase()+' 加入我的资源')).join('');
   $("result").hidden = false;
   $("result-meta").textContent = `${job.filename} · ${formatTime(result.metadata.duration)} · ${result.pages.length} 页`;
   $("warnings").replaceChildren();

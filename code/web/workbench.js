@@ -124,8 +124,9 @@ export function renderWorkbench(ctx, {courses, logs, extra, assignments, inbox, 
       <section class="workbench-panel workbench-records" id="workbench-activity" aria-labelledby="workbench-activity-title">
       <div class="workbench-panel-head"><h2 id="workbench-activity-title">最近提交</h2>${ctx.link("records", "学情总览", "text-link")}</div>
       ${ctx.recordList(logs.slice(0,4),true)}</section></div>`
-      : `<div class="workbench-grid workbench-student">${dashboardPlan(plan, ctx.link, due)}${assignmentPanel(ctx, open)}
-      <div class="workbench-stack">${classes}${noticesPanel(ctx, inbox.items || [])}</div>${studentHistory(ctx, logs)}</div>`}
+      : `<div class="workbench-grid workbench-student">${dashboardPlan(plan, ctx.link, due)}
+      <div class="workbench-stack">${classes}${noticesPanel(ctx, inbox.items || [])}</div>
+      ${assignmentPanel(ctx, open)}${studentHistory(ctx, logs)}</div>`}
     </div>`, title);
   for (const section of ctx.root.querySelectorAll("[data-workbench-details]")) {
     section.open = expanded.has(section.dataset.workbenchDetails);

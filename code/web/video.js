@@ -11,7 +11,7 @@ let selectedFile, currentJob, currentJobData, upload, timer, busy = false;
 let summaryTimer, summarySubmitting = false, summaryLastAlert = "", summaryNetworkAlert = false;
 let summaryMode = "combined", summaryModeJob;
 let pptxExportJob = null, pptxMessageJob = null, pptxMessage = "";
-const summaryModes = {combined: "PPT + 演讲文字", slides: "仅 PPT", transcript: "仅演讲文字"};
+const summaryModes = {combined: "课件 + 转写", slides: "仅课件", transcript: "仅转写"};
 let transcriptionTimer, transcriptionSubmitting = false, transcriptionLastAlert = "", transcriptionNetworkAlert = false;
 const summaryActive = new Set(["preparing", "generating", "saving"]);
 const transcriptionActive = new Set(["converting", "uploading", "submitting", "recognizing", "saving"]);
@@ -113,8 +113,8 @@ function summaryServiceOutdated() {
   return !!currentJobData && !currentJobData.summary_options;
 }
 function summaryOption(mode) {
-  if (summaryServiceOutdated()) return {ready: false, reason: "当前本地服务尚未加载新版总结功能。请关闭本项目的启动窗口并重新运行 run.bat，再刷新页面重新登录。已提取的课件会保留，无需重新上传或预处理。"};
-  const option = currentJobData?.summary_options?.[mode] || {ready: false, reason: "请先上传视频并完成本地预处理；使用演讲文字还需完成录音转文字。"};
+  if (summaryServiceOutdated()) return {ready: false, reason: "请重启本地服务，再刷新页面。已提取的课件会保留。"};
+  const option = currentJobData?.summary_options?.[mode] || {ready: false, reason: "等待视频整理完成。"};
   return {...option, reason: option.reason.replace("下方“生成录音文字稿”", "上方“生成录音文字稿”")};
 }
 function needsTranscription(mode) {
@@ -124,17 +124,18 @@ function needsTranscription(mode) {
 function showSummaryGuide(mode) {
   const option = summaryOption(mode);
   if (summaryServiceOutdated()) {
+    $("summary-guide").hidden = false;
     $("summary-guide").textContent = option.reason;
     $("summary-prerequisite").hidden = false;
     $("summary-prerequisite").textContent = "重启服务后重新检查 ↻";
     return;
   }
   const active = summarySubmitting || summaryActive.has(currentJobData?.summary?.status);
-  const action = currentJobData?.summary?.available ? "重新生成" : "生成总结";
-  $("summary-guide").textContent = active ? "总结正在生成，请等待完成后再选择方式。" : option.ready ? mode === summaryMode ? `已选择${summaryModes[summaryMode]}，点击下方按钮${action}。` : `可使用${summaryModes[mode]}，点击选择后${action}。` : option.reason;
+  $("summary-guide").hidden = option.ready || active;
+  $("summary-guide").textContent = option.ready || active ? "" : option.reason;
   $("summary-prerequisite").hidden = option.ready || active;
   $("summary-prerequisite").dataset.mode = mode;
-  $("summary-prerequisite").textContent = needsTranscription(mode) ? transcriptionActive.has(currentJobData?.transcription?.status) ? "查看录音转写进度 ↑" : "去生成录音文字稿 ↑" : "去完成本地预处理 ↑";
+  $("summary-prerequisite").textContent = needsTranscription(mode) ? transcriptionActive.has(currentJobData?.transcription?.status) ? "查看转写进度 ↗" : "前往录音转写 ↗" : "前往视频上传 ↑";
 }
 function summaryView(job) {
   currentJobData = job;
@@ -179,7 +180,7 @@ function summaryView(job) {
     }
   }
   $("summary-source").hidden = !available;
-  $("summary-source").textContent = `当前保存的总结依据：${summaryModes[state.available_mode || state.mode || "slides"]}。重新生成成功后将替换当前总结。`;
+  $("summary-source").textContent = `当前总结 · ${summaryModes[state.available_mode || state.mode || "slides"]}`;
   $("summary-status").hidden = !state.status;
   $("summary-message").textContent = state.message || "";
   if (state.progress === null) $("summary-progress").removeAttribute("value");
@@ -431,7 +432,7 @@ for (const eventName of ["dragleave", "drop"]) $("dropzone").addEventListener(ev
 window.addEventListener("dragover", event => event.preventDefault());
 window.addEventListener("drop", event => event.preventDefault());
 $("profile").addEventListener("change", () => {
-  $("profile-help").textContent = {balanced:"每秒检查 5 帧，等待画面稳定后保留页面，并去除重复内容。", detailed:"对短暂停留和局部内容变化更敏感，可能保留更多动画中间页。", compact:"每秒检查 2 帧，要求页面停留更久，适合重复画面较多的视频。"}[$("profile").value];
+  $("profile-help").textContent = {balanced:"保留稳定画面并去重。", detailed:"保留更多短暂停留与局部变化。", compact:"保留停留较久的画面。"}[$("profile").value];
 });
 $("start").addEventListener("click", () => {
   if (!selectedFile || busy) return;

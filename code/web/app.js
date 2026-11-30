@@ -35,7 +35,7 @@ const assignmentStateClass = state => ["open", "completed"].includes(state) ? "p
   : ["late", "upcoming"].includes(state) ? "attention" : "neutral";
 const assignmentDisplayState = item => item.completed ? "completed" : item.state;
 const href = (view, extra = {}) => `/?${new URLSearchParams({page:view, ...(account ? {account} : {}), ...extra})}`;
-const link = (view, label, cls = "secondary", extra = {}) => `<a class="${cls}" href="${esc(href(view, extra))}" target="_blank" rel="noopener">${label} ↗</a>`;
+const link = (view, label, cls = "secondary", extra = {}) => `<a class="${cls}" href="${esc(href(view, extra))}" target="_blank" rel="noopener" title="在新标签页打开">${label}<span class="link-indicator">${icon("external")}</span></a>`;
 const fileUrl = path => `${path}${path.includes("?") ? "&" : "?"}account=${encodeURIComponent(account)}`;
 
 async function api(url, options = {}) {
@@ -80,12 +80,18 @@ function nav() {
     || (view === "review-center" && ["review","wrong"].includes(page));
   const item = (view, label, graphic) => `<a class="nav-link${current(view) ? " active" : ""}"
     href="${esc(href(view))}" target="_blank" rel="noopener" ${current(view) ? 'aria-current="page"' : ""}>${icon(graphic)}<span>${label}</span></a>`;
+  const dark = document.documentElement.dataset.theme === "dark";
+  const themeToggle = `<button type="button" class="theme-toggle" data-theme-toggle aria-label="深色模式" aria-pressed="${dark}" title="${dark ? "切换为浅色模式" : "切换为深色模式"}">
+    <span class="theme-sun">${icon("sun")}</span><span class="theme-moon">${icon("moon")}</span></button>`;
   return `<header class="nav"><a class="brand" href="${esc(user ? href("dashboard") : "/")}"><span class="brand-mark">${icon("layers")}</span><span>知学</span></a>
-    ${user ? `<nav class="nav-links" aria-label="主导航">${item("dashboard", "工作台", "home")}${item("video", "视频学习", "video")}${item("live-quiz", "课堂抢答", "target")}${user.role === "teacher" ? item("teaching", "课程与作业", "book") + item("records", "学情总览", "chart") : item("assignments", "作业", "book") + item("review-center", "错题与复习", "review") + item("learning-center", "学生画像", "chart")}${item("account", "账号", "user")}</nav><div class="nav-account"><a class="nav-bell" href="${esc(href("announcements"))}" target="_blank" rel="noopener" aria-label="公告">${icon("bell")}${unreadAnnouncements ? `<span class="nav-badge">${unreadAnnouncements > 99 ? "99+" : unreadAnnouncements}</span>` : ""}</a><span class="avatar small">${esc(user.name.slice(0,1))}</span><span class="identity">${esc(user.name)}<small>${user.role === "teacher" ? "教师 · 跨专业授课" : esc(majorName(user.major_id))}</small></span><button class="ghost" id="logout">退出</button></div>` : ""}</header><div class="notice" role="status" hidden></div>`;
+    ${user ? `<nav class="nav-links" aria-label="主导航">${item("dashboard", "工作台", "home")}${item("video", "视频学习", "video")}${item("live-quiz", "课堂抢答", "target")}${user.role === "teacher" ? item("teaching", "课程与作业", "book") + item("records", "学情总览", "chart") : item("assignments", "作业", "book") + item("review-center", "错题与复习", "review") + item("learning-center", "学生画像", "chart")}${item("account", "账号", "user")}</nav>` : ""}
+    <div class="nav-account">${themeToggle}${user ? `<a class="nav-bell" href="${esc(href("announcements"))}" target="_blank" rel="noopener" aria-label="公告">${icon("bell")}${unreadAnnouncements ? `<span class="nav-badge">${unreadAnnouncements > 99 ? "99+" : unreadAnnouncements}</span>` : ""}</a>
+    <span class="avatar small">${esc(user.name.slice(0,1))}</span><span class="identity">${esc(user.name)}<small>${user.role === "teacher" ? "教师" : esc(majorName(user.major_id))}</small></span><button class="ghost" id="logout">退出</button>` : ""}</div>
+    </header><div class="notice" role="status" hidden></div>`;
 }
 function layout(content, title) {
   document.title = `${title} · 知学`;
-  root.innerHTML = nav() + `<main class="shell">${user?.demo ? '<div class="demo-banner">演示账号</div>' : ""}${content}<footer class="platform-footer"><span>知学</span></footer></main>`;
+  root.innerHTML = nav() + `<main class="shell">${user?.demo ? '<div class="demo-banner">演示账号</div>' : ""}${content}</main>`;
   const navigation = root.querySelector(".nav-links");
   const active = navigation?.querySelector('[aria-current="page"]');
   if (active && navigation.scrollWidth > navigation.clientWidth) {
@@ -121,16 +127,32 @@ async function loginPage(message = "") {
   user = null;
   const [examples, majors] = await Promise.all([api("/api/auth/demo-accounts"), api("/api/majors")]);
   const majorName = id => majors.find(m => m.id === id)?.name || "跨专业授课";
-  layout(`<div class="auth-intro"><span class="eyebrow">LEARN · PRACTICE · GROW</span><h1>让每一次学习，都有迹可循。</h1><p class="muted">发布资源与练习，获得反馈，让教师与学生看见学习进展。</p></div>
-    ${message ? `<p id="login-message" class="warning">${esc(message)}</p>` : ""}
-    <div class="auth-grid"><div class="form-card"><div class="auth-tabs" role="group" aria-label="登录或注册"><button id="login-tab" class="primary">账号登录</button><button id="register-tab" class="ghost">注册账号</button></div><div id="auth-form"></div></div>
-    <section class="demo-panel"><span class="eyebrow">QUICK START</span><h2>演示账号</h2><p class="muted">点击“填入账号”，再点击登录。可分别打开教师与学生工作台。</p><div class="table-scroll"><table><thead><tr><th>身份</th><th>学生专业 / 授课</th><th>账号</th><th>密码</th><th>操作</th></tr></thead><tbody>${examples.map((u, i) => `<tr><td>${esc(u.name)}<small>${roleName(u.role)}</small></td><td><span class="tag">${esc(majorName(u.major_id))}</span></td><td><code>${esc(u.username)}</code></td><td><code>${esc(u.password)}</code></td><td><button class="secondary fill-account" data-index="${i}">填入账号</button></td></tr>`).join("")}</tbody></table></div><p class="muted demo-note">这是课堂演示环境，请使用演示专用密码。</p></section></div>`, "登录与注册");
+  const demoGroups = ["teacher", "student"].map(role => `<div class="demo-account-group"><h3>${roleName(role)}</h3>
+    <div class="demo-accounts">${examples.map((example, index) => example.role !== role ? "" : `<button type="button"
+      class="fill-account" data-index="${index}" aria-label="填入${esc(example.name)}的演示账号" aria-pressed="false">
+      <span class="avatar small" aria-hidden="true">${esc(example.name.slice(0, 1))}</span>
+      <span><strong>${esc(example.name)}</strong><small>${esc(majorName(example.major_id))}</small></span>
+      ${icon("arrow")}</button>`).join("")}</div></div>`).join("");
+  layout(`<div class="auth-grid">
+    <div class="form-card auth-card"><h1>登录知学</h1>
+      ${message ? `<p id="login-message" class="warning" role="status">${esc(message)}</p>` : ""}
+      <div class="auth-tabs" role="group" aria-label="登录或注册"><button id="login-tab" type="button" aria-pressed="true">账号登录</button><button id="register-tab" type="button" aria-pressed="false">注册账号</button></div>
+      <div id="auth-form"></div></div>
+    <section class="demo-panel" aria-labelledby="demo-title"><h2 id="demo-title">演示账号</h2>${demoGroups}
+      <details class="section-disclosure"><summary>查看账号和密码</summary><div class="table-scroll">
+      <table><thead><tr><th scope="col">姓名</th><th scope="col">账号</th><th scope="col">密码</th></tr></thead>
+      <tbody>${examples.map(example => `<tr><th scope="row">${esc(example.name)}</th><td><code>${esc(example.username)}</code></td><td><code>${esc(example.password)}</code></td></tr>`).join("")}</tbody></table>
+      </div></details></section></div>`, "登录与注册");
   function showForm(register = false) {
     root.querySelector(".auth-tabs").hidden = false;
-    root.querySelectorAll(".fill-account").forEach(button => { button.disabled = false; });
-    root.querySelector("#login-tab").className = register ? "ghost" : "primary";
-    root.querySelector("#register-tab").className = register ? "primary" : "ghost";
-    root.querySelector("#auth-form").innerHTML = `<form id="auth"><h2>${register ? "创建你的账号" : "欢迎回来"}</h2>
+    root.querySelectorAll(".fill-account").forEach(button => {
+      button.disabled = false;
+      button.setAttribute("aria-pressed", "false");
+    });
+    root.querySelector("#login-tab").setAttribute("aria-pressed", String(!register));
+    root.querySelector("#register-tab").setAttribute("aria-pressed", String(register));
+    root.querySelector(".auth-card h1").textContent = register ? "创建知学账号" : "登录知学";
+    root.querySelector("#auth-form").innerHTML = `<form id="auth">
       ${register ? '<label>身份<select name="role" aria-label="身份"><option value="student">学生</option><option value="teacher">教师</option></select></label><label id="student-major-field">学生专业<select name="major_id" aria-label="学生专业" required><option value="">请选择专业</option>' + majors.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("") + '</select></label><label>姓名<input name="name" autocomplete="name" maxlength="30" required></label>' : ""}
       <label>账号<input name="username" autocomplete="username" placeholder="字母、数字或下划线" minlength="3" maxlength="32" pattern="[A-Za-z0-9_]{3,32}" required></label>
       <label>密码<input name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" minlength="6" maxlength="128" required></label>
@@ -175,6 +197,8 @@ async function loginPage(message = "") {
     const example = examples[Number(button.dataset.index)];
     root.querySelector('[name="username"]').value = example.username;
     root.querySelector('[name="password"]').value = example.password;
+    button.setAttribute("aria-pressed", "true");
+    root.querySelector("#auth").addEventListener("input", () => button.setAttribute("aria-pressed", "false"), {once:true});
     root.querySelector('#auth [type="submit"]').focus();
   });
   showForm(false);
@@ -211,12 +235,15 @@ async function dashboard() {
     .slice(0, 3).map(item => `<article class="assignment-card"><div class="assignment-card-head"><span class="tag ${assignmentStateClass(assignmentDisplayState(item))}">${assignmentStateLabel(assignmentDisplayState(item))}</span><small>${esc(item.course_name)}</small></div><h3>${esc(item.title)}</h3><p class="task-meta"><span>${item.due_at ? `截止 ${date(item.due_at)}` : "未设置截止时间"}</span><b>${assignmentSubmissionText(item)}</b>${item.best_score !== null ? `<span>最高 ${item.best_score} 分</span>` : ""}</p><div class="actions">${link("assignment", item.latest_submission_id ? (item.can_start ? "继续作答" : item.answers_locked ? "查看详情" : "查看答案") : "去完成", "secondary", {assignment:item.id})}</div></article>`).join("");
   const announcementCards = (inbox.items || []).slice(0, 2).map(item => `<article class="announcement-card ${item.read ? "" : "unread"}"><div class="announcement-card-head"><span class="tag ${item.pinned ? "attention" : "neutral"}">${item.pinned ? "置顶公告" : esc(item.course_name)}</span><small>${date(item.created_at)}</small></div><h3>${esc(item.title)}</h3><p>${esc(item.body).replace(/\n/g, "<br>")}</p></article>`).join("");
   const title = `${user.name}的工作台`;
+  const recentCourse = logs.find(record => courses.some(course => course.id === record.course_id));
+  const resumeCourse = courses.find(course => course.id === recentCourse?.course_id) || courses[0];
   const buttons = teacher
     ? link("new-course", `${icon("plus")}新建教学班`, "primary") + link("teaching", "课程与作业")
-    : link("learning-center", `${icon("chart")}学生画像`, "primary") + link("assignments", "我的作业") + link("video", "整理课程视频");
+    : (resumeCourse ? link("course", `${icon("book")}继续学习`, "primary", {course:resumeCourse.id}) : "")
+      + link("learning-center", `${icon("target")}学习计划`, resumeCourse ? "secondary" : "primary", {tab:"plan"});
   layout(`
     <div class="hero dashboard-hero">
-      <div><h1>${esc(title)}</h1>${teacher ? "" : `<p class="muted">${esc(majorName(user.major_id))}</p>`}
+      <div><h1>${esc(title)}</h1>
         <div class="hero-actions">${buttons}</div></div>
       <div class="hero-art" aria-hidden="true">${icon(teacher ? "chart" : "book")}<span class="art-orbit orbit-one"></span><span class="art-orbit orbit-two"></span></div>
     </div>
@@ -331,15 +358,14 @@ async function learningPage() {
   if (pointId && !point) throw new Error("本教学班没有该知识点");
   const assignments = user.role === "student" && !point ? await api("/api/assignments").catch(() => []) : [];
   const chapters = course.chapters || [];
-  const chapterBlocks = point ? "" : chapters.map((ch, ci) => {
+  const chapterBlocks = point ? "" : chapters.map(ch => {
     const resources = course.resources.filter(r => r.chapter_id === ch.id);
     const questions = course.questions.filter(q => q.chapter_id === ch.id);
     const programming = (course.programming_questions || []).filter(q => q.chapter_id === ch.id);
     const chapterAssignments = assignments.filter(item => item.course_id === course.id && item.chapter_id === ch.id);
     const assignmentBlock = chapterAssignments.length ? `<div class="chapter-assignments">${chapterAssignments.map(item => `<article class="assignment-card compact"><div class="assignment-card-head"><span class="tag ${assignmentStateClass(assignmentDisplayState(item))}">${assignmentStateLabel(assignmentDisplayState(item))}</span><small>${esc(item.course_name)}</small></div><div class="assignment-card-body"><b>${esc(item.title)}</b><p class="muted">${item.due_at ? `截止 ${date(item.due_at)}` : "未设置截止时间"} · ${assignmentSubmissionText(item)}${item.pending_release ? " · 待发布成绩" : ""}</p></div><div class="actions">${item.can_start ? link("assignment", "开始作业", "primary", {assignment:item.id}) : link("assignment", "查看作业", "secondary", {assignment:item.id})}</div></article>`).join("")}</div>` : "";
     const questionBlock = coursePractice(questions, {chapterId:ch.id, preview});
-    return `<section class="chapter" id="chapter-${esc(ch.id)}"><div class="section-title"><div><span class="eyebrow">CHAPTER ${ci + 1}</span><h2>${esc(ch.title)}</h2></div><span class="tag">${questions.length} 道单选 · ${programming.length} 道编程</span></div>
-      ${preview ? '<p class="preview-note">此页面为学生视角预览，可查看自主练习标答，隐藏判题用例。</p>' : ""}
+    return `<section class="chapter" id="chapter-${esc(ch.id)}"><div class="section-title"><h2>${esc(ch.title)}</h2><span class="tag">${questions.length} 道单选 · ${programming.length} 道编程</span></div>
       ${assignmentBlock}
       ${resources.length ? `<div class="resource-list">${resources.map(r => `<div class="resource" ${r.content ? "" : `id="resource-${esc(r.id)}"`}><div><b>${esc(r.name)}</b><small>${esc(r.kind)}</small></div>${r.job_id ? `<div class="actions"><a class="secondary" href="${fileUrl(`/api/jobs/${encodeURIComponent(r.job_id)}/files/pdf?preview=true`)}" target="_blank" rel="noopener">打开课件 ↗</a>${course.teacher_id === user.id ? link("video", "提取结果", "ghost", {job:r.job_id}) : ""}</div>` : '<span class="muted">资源说明</span>'}</div>`).join("")}</div>` : ""}
       ${resources.filter(r => r.content).map(r => `<details class="study-note" open id="resource-${esc(r.id)}" data-reading-resource="${esc(r.id)}" data-course-id="${esc(course.id)}"><summary>${icon("book")}${esc(r.name)}</summary><div>${r.content.split("\n").map(paragraph => paragraph.trim() ? `<p data-reading-part>${esc(paragraph)}</p>` : "").join("")}${r.code ? `<pre data-reading-part><code>${esc(r.code)}</code></pre>` : ""}</div></details>`).join("")}
@@ -354,7 +380,7 @@ async function learningPage() {
       ${link("knowledge-graph", "返回知识图谱", "secondary", {course:course.id, point:point.id})}</div>
       <section class="learning-panel">${coursePractice(course.questions.filter(q => q.knowledge_point_id === point.id), {pointId:point.id})}</section>`, title);
   } else {
-    layout(`<div class="learning-panel">${preview ? '<div class="preview-banner">学生视角预览 · 不可提交</div>' : ""}<span class="eyebrow">${esc(course.teacher)} · ${esc(course.chapters.length)} 个章节 · COURSE LEARNING</span><h1>${esc(course.title)}</h1>${course.teaching_class ? `<p class="dashboard-class-label">${esc([course.teaching_class, course.term].filter(Boolean).join(" · "))}</p>` : ""}<p class="muted">${esc(course.description)}</p>${preview ? "" : `<div class="actions">${link("knowledge-graph", `${icon("target")}知识图谱`, "secondary", {course:course.id})}</div>`}${chapterBlocks}<div class="actions">${preview ? link("edit-course", "返回课程编辑", "primary", {course:course.id}) : link("learning-center", "查看学生画像")}</div></div>`, `${course.title}${preview ? " · 预览" : ""}`);
+    layout(`<div class="learning-panel">${preview ? '<div class="preview-banner">学生视角预览 · 不可提交</div>' : ""}<h1>${esc(course.title)}</h1>${course.teaching_class ? `<p class="dashboard-class-label">${esc([course.teaching_class, course.term].filter(Boolean).join(" · "))}</p>` : ""}<p class="muted course-teacher">${esc(course.teacher)} · ${course.chapters.length} 个章节</p>${course.description ? `<p class="course-description">${esc(course.description)}</p>` : ""}${preview ? "" : `<div class="actions">${link("knowledge-graph", `${icon("target")}知识图谱`, "secondary", {course:course.id})}</div>`}${chapterBlocks}<div class="actions">${preview ? link("edit-course", "返回课程编辑", "primary", {course:course.id}) : link("learning-center", "查看学生画像")}</div></div>`, `${course.title}${preview ? " · 预览" : ""}`);
   }
   const resource = params.get("resource");
   const chapter = params.get("chapter");
@@ -397,7 +423,7 @@ function audienceFields(selected) {
 
 async function newCoursePage() {
   if (user.role !== "teacher") throw new Error("只有教师可以创建课程");
-  layout(`<div class="page-heading"><div><span class="eyebrow">CREATE A COURSE</span><h1>新建教学班</h1><p class="muted">填写课程与教学班信息，再添加章节、讲义与练习。同一课程的不同班使用相同课程代码归组。</p></div></div><div class="form-card wide-form"><form id="new-course"><label>课程名称<input name="title" maxlength="80" required value="${esc(params.get("title") || "")}" placeholder="例如：深度学习基础"></label><div class="editor-fields"><label>课程代码<input name="course_code" maxlength="40" value="${esc(params.get("subject") || "")}" placeholder="例如 PY101，同一课程的不同班使用相同代码"></label><label>教学班<input name="teaching_class" maxlength="60" required placeholder="例如：2026级 02班"></label><label>学期<input name="term" maxlength="40" value="${esc(params.get("term") || "")}" placeholder="例如：2026年秋季"></label></div><label>课程简介<textarea name="description" maxlength="300" placeholder="介绍课程目标、适合对象与主要内容"></textarea></label>${audienceFields([])}<div class="actions"><button class="primary" type="submit">创建课程草稿 ${icon("arrow")}</button></div><div id="created" role="status"></div></form></div>`, "创建课程");
+  layout(`<div class="page-heading"><div><h1>新建教学班</h1></div></div><div class="form-card wide-form"><form id="new-course"><label>课程名称<input name="title" maxlength="80" required value="${esc(params.get("title") || "")}" placeholder="例如：深度学习基础"></label><div class="editor-fields"><label>课程代码<input name="course_code" maxlength="40" value="${esc(params.get("subject") || "")}" placeholder="例如 PY101，同一课程的不同班使用相同代码"></label><label>教学班<input name="teaching_class" maxlength="60" required placeholder="例如：2026级 02班"></label><label>学期<input name="term" maxlength="40" value="${esc(params.get("term") || "")}" placeholder="例如：2026年秋季"></label></div><label>课程简介<textarea name="description" maxlength="300" placeholder="介绍课程目标、适合对象与主要内容"></textarea></label>${audienceFields([])}<div class="actions"><button class="primary" type="submit">创建课程草稿 ${icon("arrow")}</button></div><div id="created" role="status"></div></form></div>`, "创建课程");
   bindForm("#new-course", async (data,form) => {
     const major_ids = new FormData(form).getAll("major_ids");
     if (!major_ids.length) throw new Error("请选择本教学班的学生专业");
@@ -462,7 +488,7 @@ async function editCoursePage() {
     <div class="item-actions"><button class="ghost small" type="button" data-move-question="${esc(q.id)}" data-direction="-1" ${index === 0 ? "disabled" : ""}>上移</button><button class="ghost small" type="button" data-move-question="${esc(q.id)}" data-direction="1" ${index === activeQuestions.length - 1 ? "disabled" : ""}>下移</button></div>
   </details></div>`).join("");
   const retiredRows = retiredQuestions.length ? `<details class="retired-list"><summary>已停用题目 ${retiredQuestions.length} 道（学生端不显示）</summary>${retiredQuestions.map(q => `<div class="editor-item retired-item"><div class="editor-item-head"><div><b>${esc(q.text)}</b><small>已停用 · ${esc(chapterName(q.chapter_id))}</small></div><button class="ghost small" type="button" data-restore-question="${esc(q.id)}">恢复题目</button></div>${questionForm(q)}</div>`).join("")}</details>` : "";
-  layout(`${workspaceNav(context(), course, section)}<div class="course-editor-layout"><div class="page-heading"><div><span class="eyebrow">COURSE WORKSPACE</span><h1 id="course-panel-title"></h1><p class="muted" id="course-panel-description"></p></div><div class="actions">${link("course", "学生视角预览", "secondary", {course:course.id, preview:"1"})}<button class="ghost" id="refresh">${icon("refresh")}刷新</button></div></div>
+  layout(`${workspaceNav(context(), course, section)}<div class="course-editor-layout"><div class="page-heading"><div><h1 id="course-panel-title"></h1><p class="muted" id="course-panel-description"></p></div><div class="actions">${link("course", "学生视角预览", "secondary", {course:course.id, preview:"1"})}<button class="ghost" id="refresh">${icon("refresh")}刷新</button></div></div>
     ${archived ? '<p class="warning">课程已归档，学生无法访问；恢复后可继续编辑。</p>' : ""}
     <div id="course-action-result" role="status"></div>
     <div data-course-panel="settings"><section class="editor"><h2>课程信息</h2><form id="course-settings"><div class="editor-fields"><label>课程名称<input name="title" maxlength="80" value="${esc(course.title)}" required></label><label>分类<input name="category" maxlength="40" value="${esc(course.category || "")}" placeholder="python / deep-learning"></label><label>难度<input name="level" maxlength="40" value="${esc(course.level || "")}" placeholder="零基础 / 进阶"></label><label>学时<input name="duration" maxlength="40" value="${esc(course.duration || "")}" placeholder="约 3 小时"></label></div><div class="editor-fields"><label>课程代码<input name="course_code" maxlength="40" value="${esc(course.course_code || "")}" placeholder="同一课程的不同班使用相同代码"></label><label>教学班<input name="teaching_class" maxlength="60" value="${esc(course.teaching_class || "")}" placeholder="例如：2026级 01班"></label><label>学期<input name="term" maxlength="40" value="${esc(course.term || "")}" placeholder="例如：2026年秋季"></label></div><label>课程简介<textarea name="description" maxlength="300">${esc(course.description || "")}</textarea></label><div class="actions"><button class="secondary" type="submit">保存课程信息</button></div></form></section>
@@ -657,7 +683,7 @@ async function reviewPage() {
 }
 
 async function accountPage() {
-  layout(`<div class="form-card"><span class="eyebrow">ACCOUNT SETTINGS</span><h1>账号管理</h1><p>${esc(user.name)} · ${roleName(user.role)}</p><p class="muted">账号：${esc(user.username)}</p><form id="password-form"><label>原密码<input type="password" name="old_password" autocomplete="current-password" required></label><label>新密码<input type="password" name="new_password" minlength="6" maxlength="128" autocomplete="new-password" required></label><label>确认新密码<input type="password" name="confirm" minlength="6" maxlength="128" autocomplete="new-password" required></label><div class="actions"><button class="primary" type="submit">保存新密码</button></div></form></div>`, "账号管理");
+  layout(`<div class="form-card"><h1>账号管理</h1><p>${esc(user.name)} · ${roleName(user.role)}</p><p class="muted">账号：${esc(user.username)}</p><form id="password-form"><label>原密码<input type="password" name="old_password" autocomplete="current-password" required></label><label>新密码<input type="password" name="new_password" minlength="6" maxlength="128" autocomplete="new-password" required></label><label>确认新密码<input type="password" name="confirm" minlength="6" maxlength="128" autocomplete="new-password" required></label><div class="actions"><button class="primary" type="submit">保存新密码</button></div></form></div>`, "账号管理");
   bindForm("#password-form", async (data, form) => {
     if (data.new_password !== data.confirm) throw new Error("两次输入的新密码不一致");
     await post("/api/auth/password", data); form.reset(); tell("密码已保存，下次请使用新密码登录");
@@ -683,7 +709,7 @@ async function render() {
     root.append(document.getElementById("video-template").content.cloneNode(true));
     mountVideo(config, user, fileUrl);
     initializeXfyunCredentials(config, user);
-    initializeApiKey(config, user).catch(error => tell(error.message));
+    initializeApiKey(config, user, {prompt:false}).catch(error => tell(error.message));
     return;
   }
   const views = {"programming-advice":() => programmingAdvicePage(context(), params.get("run"), params.get("start") === "1"), "live-quiz":() => liveQuizPage(context()), analysis:() => analysisPage(context(), params.get("record"), params.get("start") === "1"), "ai-quiz":() => quizPage(context(), params.get("job"), params.get("run"), params.get("wait")), programming:() => programmingPage(context(), params.get("course"), params.get("question")), dashboard, teaching:() => teachingCoursesPage(context()), "class-students":() => classStudentsPage(context()), "learning-center":() => learningFilePage(context()), course:learningPage, "new-course":newCoursePage, "edit-course":editCoursePage, records:recordsPage, wrong:reviewPage, review:reviewPage, "review-center":reviewPage, profile:profilePage, account:accountPage, assignments:() => assignmentsPage(context()), "assignment-builder":() => assignmentBuilderPage(context()), "teaching-ai":() => teachingAiPage(context()), assignment:() => assignmentDetailPage(context()), gradebook:() => gradebookPage(context()), "student-detail":() => studentDetailPage(context()), announcements:() => announcementsPage(context())};

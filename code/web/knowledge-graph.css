@@ -10,7 +10,7 @@
   padding: 24px;
   border: 1px solid var(--focus-line);
   border-radius: var(--panel-radius);
-  background: #fff;
+  background: var(--surface);
 }
 
 #platform .graph-workspace { align-items:start }
@@ -21,13 +21,13 @@
   overflow-x: auto;
   margin-top: 16px;
   border-radius: 10px;
-  background: radial-gradient(circle,#6d9b812e 1px,transparent 1px) 0 0 / 16px 16px, #f2f7f2;
+  background: radial-gradient(circle,color-mix(in srgb, var(--accent) 18%, transparent) 1px,transparent 1px) 0 0 / 16px 16px, var(--surface-1);
   border:1px solid var(--focus-line);
 }
 
 #platform .graph-surface {
-  --graph-edge: #82a694;
-  --graph-edge-active: #146c53;
+  --graph-edge: var(--chart-line);
+  --graph-edge-active: var(--accent);
   position: relative;
   display: flex;
   gap: 28px;
@@ -59,9 +59,9 @@
   gap:4px;
   min-height:46px;
   padding: 10px 11px;
-  border: 1px solid #9fbdad;
+  border: 1px solid var(--line-strong);
   border-radius: 9px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink);
   font-size:15px;
   font-weight:650;
@@ -76,23 +76,23 @@
   gap:7px;
   border-radius:6px;
   padding:3px 8px;
-  color:#455d59;
-  background:#edf1f0;
+  color:var(--accent);
+  background:var(--surface-2);
   font-size:13px;
   font-weight:650;
   white-space:nowrap;
 }
 #platform .graph-mastery-status b { font-size:16px }
-#platform .graph-mastery-status[data-mastery=mastered] { background:#e3f1e9; color:#175f43 }
-#platform .graph-mastery-status[data-mastery=in_progress] { background:#e8f0f8; color:#315a7a }
-#platform .graph-mastery-status[data-mastery=needs_review] { background:#f9efd9; color:#775013 }
+#platform .graph-mastery-status[data-mastery=mastered] { background:var(--success-soft); color:var(--success) }
+#platform .graph-mastery-status[data-mastery=in_progress] { background:var(--info-soft); color:var(--info) }
+#platform .graph-mastery-status[data-mastery=needs_review] { background:var(--warning-soft); color:var(--warning) }
 #platform .graph-point .graph-mastery-status { margin:2px 0 0; font-size:12px }
 #platform .graph-mastery-detail {
   margin:12px 0 16px;
   padding:16px;
-  border:1px solid #d3e6da;
+  border:1px solid var(--line);
   border-radius:12px;
-  background:#f3f8f4;
+  background:var(--surface-1);
 }
 #platform .graph-mastery-top { display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:6px 12px }
 #platform .graph-mastery-top div { display:grid; gap:2px; color:var(--metric-label-color); font-weight:650 }
@@ -102,12 +102,12 @@
 #platform .graph-mastery-detail .actions { margin-top:12px }
 #platform .graph-details h2 { overflow-wrap:anywhere }
 
-#platform .graph-point:not([aria-pressed=true]):hover { border-color:var(--accent); background:#edf7ef }
+#platform .graph-point:not([aria-pressed=true]):hover { border-color:var(--accent); background:var(--surface-hover) }
 #platform .graph-point[aria-pressed="true"] {
-  background: var(--accent);
+  background: var(--accent-fill);
   border-color: var(--accent);
-  color: white;
-  box-shadow:0 4px 12px #164c3433;
+  color: var(--on-accent);
+  box-shadow:0 4px 12px var(--shadow-strong);
 }
 
 #platform .graph-sequence { display:grid; gap:6px; color:var(--muted); margin:12px 0 }
@@ -122,7 +122,7 @@
 
 #platform .graph-statistics div {
   border-radius:10px;
-  background:#f1f7f2;
+  background:var(--surface-2);
   padding:10px 14px;
 }
 
@@ -165,7 +165,27 @@
   border-bottom:1px solid var(--focus-line);
 }
 
-#platform #graph-editor { padding:24px; border:1px solid var(--focus-line); border-radius:var(--panel-radius); background:white }
+#platform #graph-editor { padding:24px; border:1px solid var(--focus-line); border-radius:var(--panel-radius); background:var(--surface) }
+
+#platform .feedback-stats { grid-template-columns:repeat(3,minmax(0,1fr)) }
+#platform .feedback-question .section-title { align-items:start; flex-wrap:wrap }
+#platform .feedback-question h3 { overflow-wrap:anywhere }
+#platform .feedback-options { display:grid; gap:12px; padding:0; margin:0; list-style:none }
+#platform .feedback-option-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; overflow-wrap:anywhere }
+#platform .feedback-option-head b { margin-inline-start:auto; white-space:nowrap }
+#platform .feedback-letter {
+  display:inline-grid;
+  place-items:center;
+  width:27px;
+  height:27px;
+  border-radius:6px;
+  background:var(--surface-2);
+  color:var(--ink-soft);
+  font-weight:700;
+}
+#platform .feedback-options .plan-progress { height:6px; margin:6px 0 0 }
+#platform .feedback-options .correct .plan-progress::-webkit-progress-value { background:var(--success) }
+#platform .feedback-options .correct .plan-progress::-moz-progress-bar { background:var(--success) }
 
 @media (max-width:1250px) {
   #platform .graph-point-picker { display:grid; gap:5px; margin-top:14px }

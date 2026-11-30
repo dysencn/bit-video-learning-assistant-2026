@@ -103,7 +103,7 @@ async function teacherPage(ctx) {
     layout('<div class="form-card"><h2>还没有课程</h2><p class="muted">请先创建并发布一门课程，再来发起课堂抢答。</p></div>', "课堂抢答");
     return;
   }
-  layout(`<div class="page-heading"><div><span class="eyebrow">LIVE CLASSROOM</span><h1>课堂抢答</h1><p class="muted">选择教学班发起抢答，学生作答后看板实时更新。抢答只做课堂互动，不计入课程成绩。</p></div></div>
+  layout(`<div class="page-heading"><div><h1>课堂抢答</h1><span class="tag neutral">课堂互动 · 不计分</span></div></div>
     <section class="form-card live-setup" id="live-setup">
       <h2>发起一场抢答</h2>
       <div class="live-fields">
@@ -210,8 +210,8 @@ async function teacherPage(ctx) {
 
 async function studentPage(ctx) {
   const {api, post, layout, root, tell} = ctx;
-  layout(`<div class="page-heading"><div><span class="eyebrow">LIVE CLASSROOM</span><h1>课堂抢答</h1><p class="muted">教师发起后自动出现在这里；作答后即时揭晓结果。抢答不计入课程成绩。</p></div></div>
-    <div id="live-student"><div class="live-panel live-waiting"><span class="live-pulse">${icon("bell")}</span><h2>正在检查有没有进行中的抢答</h2><p class="muted">教师发起后这里会自动出现题目。</p></div></div>`, "课堂抢答");
+  layout(`<div class="page-heading"><div><h1>课堂抢答</h1><span class="tag neutral">课堂互动 · 不计分</span></div></div>
+    <div id="live-student"><div class="live-panel live-waiting"><span class="live-pulse">${icon("bell")}</span><h2>正在查找抢答…</h2></div></div>`, "课堂抢答");
 
   function schedule() {
     if (livePoll) { clearTimeout(livePoll); livePoll = null; }
@@ -221,7 +221,7 @@ async function studentPage(ctx) {
   function renderWaiting() {
     const container = root.querySelector("#live-student");
     if (!container) return;
-    container.innerHTML = `<div class="live-panel live-waiting"><span class="live-pulse">${icon("bell")}</span><h2>暂时没有进行中的抢答</h2><p class="muted">等待教师发起，页面会自动检测（每 3 秒）。</p></div>`;
+    container.innerHTML = `<div class="live-panel live-waiting"><span class="live-pulse">${icon("bell")}</span><h2>等待教师发起抢答</h2></div>`;
   }
 
   function renderStudent(quiz) {

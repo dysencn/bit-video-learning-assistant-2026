@@ -1,15 +1,13 @@
 /* Clear hierarchy, legible controls and explicit teaching-class membership. */
 #platform {
-  --accent:#146c53; --focus-line:#dce7e1; --line:var(--focus-line);
-  --ink:#193c31; --muted:#5d7569; --soft:#edf5ef; --panel-radius:18px;
-  --metric-label-size:18px; --metric-label-color:#38574a;
-  background:#f4f6f3; font-size:15px; color:var(--ink);
+  --metric-label-size:18px;
+  background:var(--surface-1); font-size:15px; color:var(--ink);
 }
 #platform .shell { max-width:1360px; padding:32px 36px }
 #platform h1,#platform .catalog-heading h1 { font-size:38px; line-height:1.3; letter-spacing:-.8px }
 #platform h2,#platform .section-title h2 { font-size:25px; line-height:1.4 }
 #platform h3 { line-height:1.5 }
-#platform .eyebrow { font-size:11px; letter-spacing:1.6px; color:#658479 }
+#platform .eyebrow { font-size:11px; letter-spacing:1.6px; color:var(--muted) }
 #platform .muted { color:var(--muted) }
 #platform :is(.page-heading>div,.course-content,.analysis-head>div,.teaching-context>b) { min-width:0; overflow-wrap:anywhere }
 #platform .page-heading .actions { margin-top:0 }
@@ -17,37 +15,37 @@
 #platform .teaching-class-card .actions>a,#platform .add-teaching-class {
   min-height:46px; padding:11px 18px; font-size:15px; font-weight:650; border-radius:11px;
 }
-#platform .primary { background:var(--accent); box-shadow:0 3px 8px #146c531c }
-#platform .primary:hover { background:#0c503d; box-shadow:0 5px 12px #146c5326 }
-#platform .secondary { color:#146c53; background:#e8f3ed; border-color:#ccdfd4 }
-#platform .ghost { color:#3c6554; border-color:#d4e0d8 }
+#platform .primary { background:var(--accent-fill); box-shadow:0 3px 8px var(--shadow) }
+#platform .primary:hover { background:var(--accent-hover); box-shadow:0 5px 12px var(--shadow-strong) }
+#platform .secondary { color:var(--accent); background:var(--surface-2); border-color:var(--line) }
+#platform .ghost { color:var(--accent); border-color:var(--line) }
 #platform .primary .ui-icon,#platform .secondary .ui-icon,#platform .ghost .ui-icon { width:20px; height:20px }
 #platform .small,#platform button.small,#platform .ghost.small { min-height:40px; font-size:14px; padding:8px 12px }
 #platform input:not([type=checkbox]):not([type=radio]),#platform select,#platform textarea {
-  font-family:inherit; font-size:15px; min-height:46px; border-radius:10px; padding:11px 13px; border-color:#cdded4;
+  font-family:inherit; font-size:15px; min-height:46px; border-radius:10px; padding:11px 13px; border-color:var(--line);
 }
 #platform label,#platform .catalog-toolbar>label,#platform .review-filters label { font-size:14px }
 #platform :is(input[type=checkbox],input[type=radio]) { width:21px; height:21px; accent-color:var(--accent); flex:none }
 #platform .option { min-height:50px; padding:12px 14px; font-size:16px; gap:12px }
-#platform .option:has(input:checked) { background:#e9f5ee; border-color:#4f9a79 }
+#platform .option:has(input:checked) { background:var(--surface-2); border-color:var(--line-strong) }
 #platform .question legend { font-size:18px; line-height:1.65; font-weight:650 }
 #platform .question { padding:22px; border-radius:14px }
-#platform .nav { padding:14px 28px; gap:16px; border-bottom:1px solid var(--focus-line); box-shadow:0 3px 18px #193c3108 }
-#platform .nav-link { font-size:15px; min-height:46px; padding:10px 13px; border-radius:10px; color:#435e52 }
-#platform .nav-link.active { background:#e8f2eb; color:#125a44 }
-#platform :is(.teaching-tabs a,.learning-file-tabs button,.review-tabs button) { color:#496458 }
-#platform :is(.learning-file-tabs button,.review-tabs button) span { color:#496458 }
+#platform .nav { padding:14px 28px; gap:16px; border-bottom:1px solid var(--focus-line); box-shadow:0 3px 18px var(--shadow) }
+#platform .nav-link { font-size:15px; min-height:46px; padding:10px 13px; border-radius:10px; color:var(--accent) }
+#platform .nav-link.active { background:var(--surface-2); color:var(--ink) }
+#platform :is(.teaching-tabs a,.learning-file-tabs button,.review-tabs button) { color:var(--accent) }
+#platform :is(.learning-file-tabs button,.review-tabs button) span { color:var(--accent) }
 #platform .nav-link .ui-icon { width:20px; height:20px }
 #platform .nav-account .identity { font-size:14px }
 #platform .identity small { font-size:12px }
 #platform #logout { font-size:13px; padding:8px 12px; min-height:40px }
 #platform .nav-bell { width:44px; height:44px }
-#platform .demo-banner { display:inline-flex; font-size:12px; background:#fff8e9; padding:5px 10px; border-radius:20px; margin-bottom:18px }
-#platform .hero.dashboard-hero { min-height:180px; padding:30px 36px; background:linear-gradient(110deg,#e6f2e9 12%,#f3f8ef 100%); border-color:#d7e6da }
+#platform .demo-banner { display:inline-flex; font-size:12px; background:var(--warning-soft); padding:5px 10px; border-radius:20px; margin-bottom:18px }
+#platform .hero.dashboard-hero { min-height:180px; padding:30px 36px; background:linear-gradient(110deg,var(--surface-2) 12%,var(--surface-2) 100%); border-color:var(--line) }
 #platform .dashboard-hero h1 { font-size:34px }
 #platform .dashboard-hero .muted { font-size:15px }
-#platform .hero-art { height:140px; transform:scale(.85); color:#317455 }
-#platform .dashboard-stats,#platform .catalog-stats { border-radius:18px; border-color:var(--focus-line); padding:24px 8px; box-shadow:0 6px 24px #1b433209; margin:24px 0 32px }
+#platform .hero-art { height:140px; transform:scale(.85); color:var(--accent) }
+#platform .dashboard-stats,#platform .catalog-stats { border-radius:18px; border-color:var(--focus-line); padding:24px 8px; box-shadow:0 6px 24px var(--shadow); margin:24px 0 32px }
 #platform :is(.dashboard-stats,.catalog-stats)>div { display:flex; flex-direction:column; align-items:flex-start; padding:4px 18px; gap:10px; text-align:left }
 #platform :is(.dashboard-stats,.catalog-stats)>div>b,#platform .analytics-card>b { font-size:38px; color:var(--accent); line-height:1.15; font-weight:750; font-variant-numeric:tabular-nums }
 /* Match the legacy :not(.stat-icon) specificity so labels cannot fall back to 11px. */
@@ -60,17 +58,17 @@
 #platform .live-ticket>div { gap:10px; min-width:0 }
 #platform .live-ticket>div>span { font-size:var(--metric-label-size); font-weight:650; line-height:1.5; color:var(--metric-label-color) }
 #platform .live-ticket b { font-size:32px; line-height:1.25; overflow-wrap:anywhere }
-#platform .analytics-card { padding:25px; border-radius:var(--panel-radius); border-color:var(--focus-line); box-shadow:0 4px 16px #1b433207 }
+#platform .analytics-card { padding:25px; border-radius:var(--panel-radius); border-color:var(--focus-line); box-shadow:0 4px 16px var(--shadow) }
 #platform .analytics-grid { align-items:stretch }
 #platform .analytics-card>.stat-icon {
   display:inline-grid; place-items:center; width:34px; height:34px;
-  margin-top:0; margin-bottom:12px; color:#42765e; background:#edf5ee; border-radius:10px;
+  margin-top:0; margin-bottom:12px; color:var(--accent); background:var(--surface-2); border-radius:10px;
 }
 #platform .analysis-head>strong { font-size:32px }
 #platform .analysis-head>strong small,#platform .score small {
   font-size:16px; line-height:1.5; font-weight:600; color:var(--metric-label-color); margin-top:7px;
 }
-#platform .analysis-head>div>small { font-size:15px; line-height:1.6; color:#4d685b }
+#platform .analysis-head>div>small { font-size:15px; line-height:1.6; color:var(--accent) }
 #platform .analytics-grid.gradebook-summary { grid-template-columns:repeat(5,minmax(0,1fr)) }
 #platform .radar { max-width:360px }
 #platform .radar text { font-size:17px; fill:var(--metric-label-color); font-weight:600 }
@@ -88,13 +86,13 @@
 #platform .plan-goal-head { font-size:var(--metric-label-size); color:var(--metric-label-color); font-weight:600 }
 #platform .plan-goal-head b { font-size:23px }
 #platform table { font-size:15px }
-#platform th { font-size:15px; font-weight:650; color:#425f51 }
-#platform th small { font-size:14px; color:#4d685b }
+#platform th { font-size:15px; font-weight:650; color:var(--accent) }
+#platform th small { font-size:14px; color:var(--accent) }
 #platform table.gradebook { font-size:15px }
-#platform table.gradebook thead th { font-size:16px; color:#38574a }
+#platform table.gradebook thead th { font-size:16px; color:var(--accent) }
 #platform table.gradebook td b { font-size:20px }
-#platform table.gradebook thead th small,#platform table.gradebook th.sticky small { font-size:14px; font-weight:600; line-height:1.5; color:#425f51 }
-#platform table.gradebook td small { font-size:13px; line-height:1.5; color:#526b5d }
+#platform table.gradebook thead th small,#platform table.gradebook th.sticky small { font-size:14px; font-weight:600; line-height:1.5; color:var(--accent) }
+#platform table.gradebook td small { font-size:13px; line-height:1.5; color:var(--accent) }
 #platform .gradebook .analysis-link { font-size:14px; min-height:44px; padding:10px 12px }
 #platform :is(.gradebook-toolbar,.catalog-toolbar,.learning-record-toolbar,.review-filters,.assignment-list-toolbar,.roster-toolbar)>label,
 #platform label.inline-select {
@@ -104,33 +102,33 @@
 #platform label.inline-select select { font-size:16px }
 #platform .live-count { font-size:16px; font-weight:650; color:var(--metric-label-color) }
 #platform .subject-grid { gap:24px }
-#platform .subject-card { padding:24px; border-radius:18px; border-color:var(--focus-line); box-shadow:0 4px 18px #21473205 }
+#platform .subject-card { padding:24px; border-radius:18px; border-color:var(--focus-line); box-shadow:0 4px 18px var(--shadow) }
 #platform .subject-heading { margin-bottom:20px }
 #platform .subject-heading h2 { font-size:24px }
 #platform .subject-class-count { font-size:13px }
-#platform .teaching-class-card { padding:20px; background:#f8fbf9; border-color:#e0ebe3; border-radius:14px }
+#platform .teaching-class-card { padding:20px; background:var(--surface-1); border-color:var(--line); border-radius:14px }
 #platform .class-heading h3 { font-size:20px }
 #platform .tag,#platform .class-heading .tag { font-size:13px; padding:4px 10px; line-height:1.5 }
-#platform .class-term { font-size:13px; color:#708579; margin:8px 0 16px }
+#platform .class-term { font-size:13px; color:var(--muted); margin:8px 0 16px }
 #platform .class-roster-summary { display:flex; gap:12px; align-items:center; flex-wrap:wrap }
-#platform .class-student-count { display:inline-flex; align-items:center; gap:7px; font-size:14px; color:#305e49 }
+#platform .class-student-count { display:inline-flex; align-items:center; gap:7px; font-size:14px; color:var(--accent) }
 #platform .class-student-count b { font-size:25px; line-height:1.2; font-variant-numeric:tabular-nums }
-#platform .class-majors span { font-size:12px; color:#537460; padding:4px 9px }
-#platform .class-content-meta,#platform .class-assignment-note { font-size:14px; color:#637a6b; margin-top:14px }
-#platform .class-assignment-note { color:#146c53; font-weight:650 }
+#platform .class-majors span { font-size:12px; color:var(--accent); padding:4px 9px }
+#platform .class-content-meta,#platform .class-assignment-note { font-size:14px; color:var(--accent); margin-top:14px }
+#platform .class-assignment-note { color:var(--accent); font-weight:650 }
 #platform .teaching-class-card .actions { gap:9px; margin-top:18px }
 #platform .teaching-class-card .actions>.primary { flex:1 }
 #platform .add-teaching-class { color:var(--accent); margin-top:18px }
-#platform .catalog-toolbar { padding:18px; border-radius:14px; gap:14px; background:#fff; border:1px solid var(--focus-line) }
+#platform .catalog-toolbar { padding:18px; border-radius:14px; gap:14px; background:var(--surface); border:1px solid var(--focus-line) }
 #platform .catalog-search input { border:0; background:transparent }
 #platform .catalog-result-heading { margin:16px 0; font-size:14px }
-#platform .course-card { border-radius:18px; border-color:var(--focus-line); box-shadow:0 5px 20px #1b433209 }
+#platform .course-card { border-radius:18px; border-color:var(--focus-line); box-shadow:0 5px 20px var(--shadow) }
 #platform .course-content h3 { font-size:22px }
 #platform .course-content>p { font-size:14px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
-#platform .dashboard-class-label { font-size:15px; font-weight:650; color:#275e46 }
+#platform .dashboard-class-label { font-size:15px; font-weight:650; color:var(--accent) }
 #platform .course-content .meta,#platform .course-progress-label { font-size:13px }
-#platform .course-content .course-link { display:flex; justify-content:center; gap:8px; min-height:46px; padding:11px 16px; margin-top:18px; border-radius:10px; color:#fff; background:var(--accent); font-size:16px; font-weight:650; text-decoration:none }
-#platform .course-content .course-link:hover { background:#0c503d }
+#platform .course-content .course-link { display:flex; justify-content:center; gap:8px; min-height:46px; padding:11px 16px; margin-top:18px; border-radius:10px; color:var(--on-accent); background:var(--accent-fill); font-size:16px; font-weight:650; text-decoration:none }
+#platform .course-content .course-link:hover { background:var(--accent-hover) }
 #platform .teaching-tabs { gap:5px; padding:7px; overflow-x:auto; flex-wrap:nowrap; border-radius:14px; margin-bottom:28px }
 #platform .teaching-tabs>a { padding:12px 16px; font-size:15px; min-height:48px; gap:8px; white-space:nowrap; flex:none; border-radius:10px }
 #platform .teaching-context { font-size:16px; gap:12px; margin-top:2px; flex-wrap:wrap }
@@ -145,7 +143,7 @@
 #platform .score { font-size:30px; color:var(--accent); font-variant-numeric:tabular-nums }
 #platform .assignment-card h3,#platform .study-card h3 { font-size:20px }
 #platform .assignment-card .muted { font-size:14px }
-#platform .assignment-card .actions>.secondary { color:#fff; background:var(--accent); border-color:var(--accent) }
+#platform .assignment-card .actions>.secondary { color:var(--on-accent); background:var(--accent-fill); border-color:var(--accent) }
 #platform .assignment-card-head small { font-size:13px }
 #platform .study-note summary,#platform .study-note>div { font-size:14px }
 #platform .plan-streak b { font-size:38px }
@@ -157,8 +155,8 @@
 #platform .calendar-strip { padding:0; list-style:none }
 #platform .calendar-strip li { min-width:0 }
 #platform .calendar-day { width:100%; height:100%; font-variant-numeric:tabular-nums }
-#platform .calendar-day.is-active { box-shadow:inset 0 0 0 2px #ffffff95 }
-#platform .review-calendar { background:#fff; border:1px solid var(--focus-line); border-radius:var(--panel-radius); padding:22px }
+#platform .calendar-day.is-active { box-shadow:inset 0 0 0 2px var(--shadow-strong) }
+#platform .review-calendar { background:var(--surface); border:1px solid var(--focus-line); border-radius:var(--panel-radius); padding:22px }
 #platform .task-meta { display:flex; flex-wrap:wrap; align-items:baseline; gap:5px 16px; color:var(--muted); font-size:15px; margin:8px 0 0 }
 #platform .task-meta b { color:var(--metric-label-color); font-weight:700 }
 #platform .assignment-card>.actions { margin-top:auto; padding-top:14px }
@@ -185,26 +183,26 @@
 #platform .platform-footer { padding-top:26px; margin-top:34px; font-size:12px }
 #platform .roster-stats { grid-template-columns:repeat(3,minmax(0,1fr)) }
 #platform .roster-stats>div:last-child>b { font-size:25px }
-#platform .roster-panel { border:1px solid var(--focus-line); border-radius:18px; padding:22px; background:#fff; margin-bottom:22px }
+#platform .roster-panel { border:1px solid var(--focus-line); border-radius:18px; padding:22px; background:var(--surface); margin-bottom:22px }
 #platform .roster-toolbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:18px }
 #platform .roster-toolbar>label { margin:0 }
 #platform .roster-toolbar input,#platform .roster-toolbar select { margin:0 }
 #platform .roster-search { flex:1; min-width:190px }
-#platform .roster-table th { font-size:14px; padding:14px; color:#557363 }
+#platform .roster-table th { font-size:14px; padding:14px; color:var(--accent) }
 #platform .roster-table td { font-size:15px; padding:18px 14px }
 #platform .roster-table td:first-child { width:100px; text-align:center }
 #platform .roster-table input[type=checkbox] { display:inline-block; margin:0; cursor:pointer; vertical-align:middle }
 #platform .roster-table input:disabled { cursor:not-allowed }
-#platform .roster-enrolled { background:#f0f8f3 }
+#platform .roster-enrolled { background:var(--surface-1) }
 #platform .roster-person { display:flex; align-items:center; gap:12px }
-#platform .roster-table code { font-size:14px; color:#466b58 }
+#platform .roster-table code { font-size:14px; color:var(--accent) }
 #platform .roster-table td small { font-size:12px; white-space:normal; margin-top:7px }
-#platform .roster-savebar { position:sticky; bottom:18px; display:flex; justify-content:space-between; align-items:center; gap:18px; padding:18px 24px; border:1px solid #c8ded0; border-radius:16px; box-shadow:0 8px 28px #163f2820; background:#fff; z-index:2 }
+#platform .roster-savebar { position:sticky; bottom:18px; display:flex; justify-content:space-between; align-items:center; gap:18px; padding:18px 24px; border:1px solid var(--line); border-radius:16px; box-shadow:0 8px 28px var(--shadow); background:var(--surface); z-index:2 }
 #platform .roster-savebar strong { display:block; font-size:17px }
-#platform .roster-savebar span { display:block; margin-top:4px; font-size:13px; color:#6c8074 }
+#platform .roster-savebar span { display:block; margin-top:4px; font-size:13px; color:var(--muted) }
 #platform .roster-savebar .actions { margin:0 }
 #platform .roster-savebar .primary { min-width:180px }
-#platform .roster-error { color:#a93825; background:#fff2ed; padding:14px; margin-top:14px; border-radius:10px }
+#platform .roster-error { color:var(--danger); background:var(--danger-soft); padding:14px; margin-top:14px; border-radius:10px }
 @media(max-width:1200px) {
   #platform .nav { flex-wrap:wrap }
   #platform .nav-account { margin-left:auto }
@@ -249,12 +247,12 @@
   #platform .teaching-class-card .actions>a { padding:10px 12px; font-size:14px }
   #platform .roster-table thead { display:none }
   #platform .roster-table tbody { display:grid; gap:12px }
-  #platform .roster-table tr { display:grid; grid-template-columns:42px minmax(0,1fr); border:1px solid #e0ebe3; border-radius:12px; padding:12px 8px }
+  #platform .roster-table tr { display:grid; grid-template-columns:42px minmax(0,1fr); border:1px solid var(--line); border-radius:12px; padding:12px 8px }
   #platform .roster-table td { padding:5px 8px; border:0; white-space:normal; grid-column:2 }
   #platform .roster-table td:first-child { width:auto; grid-column:1; grid-row:1/4; display:flex; justify-content:center; padding-top:13px }
-  #platform .roster-table td:nth-child(3)::before { content:"账号："; color:#708579; font-size:13px }
+  #platform .roster-table td:nth-child(3)::before { content:"账号："; color:var(--muted); font-size:13px }
   #platform .roster-person { gap:8px }
 }
 #platform :is(.study-note,.question,.review-question).is-focus {
-  border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); background:#edf7f0;
+  border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); background:var(--surface-2);
 }

@@ -11,7 +11,7 @@ function showGraph(canvas, nodes, edges) {
     .map(button => [button.dataset.graphPoint, button]));
   const draw = () => {
     if (!canvas.isConnected) {
-      observer.disconnect();
+      disconnect();
       return;
     }
     const area = surface.getBoundingClientRect();
@@ -48,9 +48,14 @@ function showGraph(canvas, nodes, edges) {
     }
   };
   const observer = new ResizeObserver(draw);
+  function disconnect() {
+    observer.disconnect();
+    document.removeEventListener("themechange", draw);
+  }
   observer.observe(surface);
+  document.addEventListener("themechange", draw);
   draw();
-  return {draw, observer};
+  return {draw, disconnect};
 }
 
 function graphColumns(nodes, edges) {
@@ -288,7 +293,7 @@ export async function knowledgeGraphPage(ctx, initialPoint) {
   }
   const reload = async () => {
     await knowledgeGraphPage(ctx, active);
-    drawing?.observer.disconnect();
+    drawing?.disconnect();
   };
   root.querySelector("#refresh-graph").onclick = () => reload().catch(error => tell(error.message));
   if (graph.editable && active) editor(ctx, graph, course, jobs, reload);
@@ -313,17 +318,26 @@ export async function knowledgeFeedbackPage(ctx) {
       <span>完成 ${review.completed_count} / ${item.recipient_count} 人</span>
       <span>答对 ${review.correct_count} / ${review.answer_count} 题 · 正确率 ${accuracy}</span></div></article>`;
   }).join("");
-  const distribution = data.distribution.map(item => `<article class="announcement-card"><h3>${esc(item.text)}</h3>
-    <p class="muted">${item.counts.reduce((total, count) => total + count, 0)} 人作答 · ${item.wrong_count} 人答错</p>
-    <ol class="graph-source-list" type="A">${item.options.map((option, index) => `<li>
-      ${esc(option)} · ${item.counts[index]} 人 ${item.answer === index ? '<span class="tag published">正确选项</span>' : ""}</li>`).join("")}</ol>
-    </article>`).join("");
+  const distribution = data.distribution.map(item => {
+    const total = item.counts.reduce((sum, count) => sum + count, 0);
+    return `<article class="announcement-card feedback-question"><div class="section-title"><h3>${esc(item.text)}</h3>
+      <span class="tag neutral">${total} 人作答</span></div>
+      <ol class="feedback-options">${item.options.map((option, index) => {
+        const label = String.fromCharCode(65 + index);
+        const count = item.counts[index];
+        const correct = item.answer === index;
+        return `<li class="${correct ? "correct" : ""}"><div class="feedback-option-head"><span class="feedback-letter">${label}</span>
+          <span>${esc(option)}</span>${correct ? '<span class="tag published">正确选项</span>' : ""}<b>${count} 人</b></div>
+          ${progressBar(total ? count * 100 / total : 0, `选项 ${label}，${count} 人选择`)}</li>`;
+      }).join("")}</ol></article>`;
+  }).join("");
+  const stats = [[data.student_count,"班级学生"],[data.participant_count,"已作答"],[data.incorrect_count,"有错题"]];
   layout(`${workspaceNav(ctx, course, "knowledge-graph")}
     <div class="page-heading"><div><h1>${esc(title)}</h1></div>
     <div class="actions">${link("knowledge-graph", "返回学习顺序", "secondary", {course:courseId, point:pointId})}
     <button type="button" class="ghost" id="refresh-knowledge-feedback">${icon("refresh")}刷新</button></div></div>
-    <section class="editor"><div class="section-title"><h2>选项分布</h2></div>
-    <p class="muted">全班 ${data.student_count} 人，已作答 ${data.participant_count} 人，其中 ${data.incorrect_count} 人有错题。每人每题取最近一次自主练习作答。</p>
+    <div class="catalog-stats feedback-stats">${stats.map(([value, label]) => `<div><b>${value}</b><span>${label}</span></div>`).join("")}</div>
+    <section class="editor"><div class="section-title"><h2>选项分布</h2><span class="muted">按最近一次自主练习统计</span></div>
     <div class="announcement-list">${distribution || '<p class="muted">暂无可统计的选项记录。</p>'}</div></section>
     <section class="editor"><div class="section-title"><h2>发布定向讲评</h2></div>
     ${canPublish ? `<form id="knowledge-feedback-form"><label>讲评内容<textarea name="body" maxlength="5000" required></textarea></label>
@@ -331,8 +345,7 @@ export async function knowledgeFeedbackPage(ctx) {
     <option value="incorrect" ${data.incorrect_count ? "" : "disabled"}>该知识点答错的学生 · ${data.incorrect_count} 人</option></select></label>
     <label>关联材料<select name="source"><option value="">无需附加材料</option>${data.sources.map((source, index) =>
       `<option value="${index}">${sourceLabel(source)}</option>`).join("")}</select></label></div>
-    <p class="muted">学生会收到站内公告，复习包含当前知识点的 ${data.question_count} 道自主练习题，每人可提交一次。</p>
-    <div class="actions"><button type="submit" class="primary">发布讲评</button></div></form>`
+    <div class="actions"><button type="submit" class="primary">发布讲评</button><span class="tag neutral">站内公告 · ${data.question_count} 题 · 限提交一次</span></div></form>`
     : `<p class="muted">${!data.published ? "教学班发布后可以发送讲评。" : !data.student_count ? "请先添加班级学生。" : "请先为该知识点启用至少一道自主练习题。"}</p>`}</section>
     <section class="editor" id="knowledge-feedback-history"><div class="section-title"><h2>复习反馈</h2></div>
     <div class="announcement-list">${results || '<p class="muted">暂无已发布的讲评。</p>'}</div></section>`, title);

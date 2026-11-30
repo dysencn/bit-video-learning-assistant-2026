@@ -3,7 +3,7 @@ import {analysisLink} from "/static/analysis.js";
 import {questionAction, mountQuestionActions} from "/static/ai-quiz-actions.js";
 
 export const quizActive = new Set(["preparing", "generating", "validating", "saving"]);
-const modeNames = {combined:"PPT + 演讲文字", slides:"仅 PPT", transcript:"仅演讲文字"};
+const modeNames = {combined:"PPT + 演讲文字", slides:"仅 PPT", transcript:"仅演讲文字", document:"上传文档"};
 const exerciseUrl = (user, jobId, extra={}) => `/?${new URLSearchParams({page:"ai-quiz", account:user.id, job:jobId, ...extra})}`;
 
 export function mountQuizControls({api, user, config, ensureApiKey, onJob}) {
@@ -90,7 +90,7 @@ export function mountQuizControls({api, user, config, ensureApiKey, onJob}) {
 
 export async function quizPage(ctx, jobId, runId, waiting) {
   const {api, layout, root, user, link} = ctx;
-  if (!jobId) throw new Error("缺少视频任务，请从视频学习页面打开练习。");
+  if (!jobId) throw new Error("缺少材料任务，请从视频学习页面打开练习。");
   const back = link("video", "返回视频学习", "secondary", {job:jobId});
   layout(`<div class="learning-panel"><span class="eyebrow">AI COURSE PRACTICE</span><h1>课程自测</h1><div id="ai-quiz-content"><p id="ai-quiz-message" role="status">正在读取练习…</p><progress id="ai-quiz-progress" max="100" aria-label="AI 出题进度"></progress><p id="ai-quiz-detail" class="muted"></p></div><div class="actions">${back}</div></div>`, "AI 课程练习");
   const content = root.querySelector("#ai-quiz-content");

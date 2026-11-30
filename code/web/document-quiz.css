@@ -1,0 +1,15 @@
+#platform .document-quiz{margin-top:26px;padding-top:24px;border-top:1px solid var(--line)}
+#platform .document-quiz .section-heading{margin-bottom:10px}
+#platform .document-quiz .document-picker{font-size:13px;margin:14px 0}
+#platform .document-quiz input[type=file]{font-size:13px;min-width:0;max-width:100%;padding:10px}
+#platform .document-quiz .summary-actions{display:flex;gap:8px;flex-wrap:wrap}
+#platform .document-quiz .button{font-size:13px;padding:9px 14px;min-height:38px;width:auto}
+#platform .document-quiz progress{width:100%;accent-color:var(--green)}
+#platform #document-status{margin:14px 0;font-size:13px}
+#platform #document-selected,#platform #document-message{overflow-wrap:anywhere}
+#platform .document-history{margin-top:16px;font-size:13px}
+#platform .document-history>summary{cursor:pointer;font-weight:650}
+#platform .document-task{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#platform .document-task small{display:block;color:var(--muted);margin:5px 0}
+#platform .document-task .actions{margin:6px 0;gap:8px;flex-wrap:wrap}
+#platform .document-task .actions :is(button,a){font-size:12px;padding:7px 10px;min-height:32px}

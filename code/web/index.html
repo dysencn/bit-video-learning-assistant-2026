@@ -12,13 +12,14 @@
   <link rel="stylesheet" href="/static/profile-insights.css">
   <link rel="stylesheet" href="/static/knowledge-graph.css">
   <link rel="stylesheet" href="/static/learning-plan.css">
+  <link rel="stylesheet" href="/static/document-quiz.css">
   <script src="/static/app.js" type="module"></script>
 </head>
 <body>
   <div id="platform"></div>
   <template id="video-template">
   <main>
-    <section class="intro"><h1>视频学习</h1><p>提取课件与音频，生成文字稿、课程总结和自测题。</p></section>
+    <section class="intro"><h1>资源处理</h1><p>提取课件与音频，生成文字稿、课程总结和自测题。</p></section>
     <section class="workspace">
       <div class="panel upload-panel">
         <div class="section-heading"><h2>选择课程视频</h2></div>
@@ -31,6 +32,19 @@
         <div class="settings"><label for="profile">页面提取模式</label><select id="profile"><option value="balanced">均衡 · 推荐用于普通课程</option><option value="detailed">细致 · 保留更多局部内容变化</option><option value="compact">精简 · 减少相似页面</option></select><p id="profile-help">每秒检查 5 帧，等待画面稳定后保留页面，并去除重复内容。</p></div>
         <button class="button primary" id="start" disabled>确认视频并开始整理 <span>→</span></button>
         <p class="local-note">视频在本机提取。生成总结会将截图发送给 DeepSeek；录音转文字会将音频发送给讯飞。</p>
+        <section class="document-quiz" id="document-section" aria-labelledby="document-title">
+          <div class="section-heading"><h2 id="document-title">文档出题</h2></div>
+          <p class="summary-note">上传 Word、PPT 或 PDF，无需视频与课程总结，直接生成 10 道单选题。</p>
+          <p class="summary-note">点击一键出题时，会将文档正文和必要的页面图片发送给 DeepSeek，使用当前 API 密钥及额度。</p>
+          <label class="document-picker">选择课程文档<input id="document-file" type="file" accept=".docx,.pptx,.pdf,.doc,.ppt"></label>
+          <p class="local-note">最多 50 MB；PDF / PPT 最多 80 页。旧版 DOC/PPT 需本机 LibreOffice，或另存为 DOCX/PPTX/PDF。图表较多的课件建议导出为 PDF。</p>
+          <div class="summary-actions"><button type="button" class="button secondary" id="document-upload" disabled>上传文档</button><button type="button" class="button primary" id="document-generate" disabled>一键出题</button><a class="button secondary" id="document-view" target="_blank" rel="noopener" hidden>打开练习 ↗</a></div>
+          <button class="key-settings" id="document-key" type="button">设置 / 更换 API 密钥</button>
+          <p id="document-selected" class="summary-note" role="status">请选择文档并上传。</p>
+          <div id="document-status" hidden aria-live="polite"><progress id="document-progress" max="100" value="0" aria-label="文档上传与出题进度"></progress><p id="document-message"></p></div>
+          <div id="document-error" class="error-box" hidden role="alert"></div>
+          <details class="document-history"><summary>我的文档任务</summary><button id="document-refresh" class="key-settings" type="button">刷新列表</button><div id="document-history"></div></details>
+        </section>
       </div>
       <div class="panel status-panel">
         <div class="section-heading"><h2>整理与导出</h2></div>

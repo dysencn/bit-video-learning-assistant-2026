@@ -9,6 +9,7 @@ import time
 import uuid
 
 from . import summaries as ai
+from . import documents
 
 ACTIVE = ai.ACTIVE | {"validating"}
 MAX_JSON = 256 * 1024
@@ -117,6 +118,9 @@ class QuizManager:
             return state
 
     def options(self, job):
+        if job.get("kind") == "document":
+            ready = job.get("status") == "completed" and (self.jobs.root / job["id"] / "document.json").is_file()
+            return {"ready": ready, "reason": "" if ready else "请先上传文档并完成本地解析。", "mode": "document"}
         summary = job.get("summary", {})
         mode = summary.get("available_mode", summary.get("mode", "slides"))
         reason = ""
@@ -140,7 +144,7 @@ class QuizManager:
                 document = json.loads(path.read_text(encoding="utf-8"))
                 if (not isinstance(document, dict) or not isinstance(document.get("id"), str)
                         or not re.fullmatch(r"[a-f0-9]{32}", document["id"])
-                        or document.get("source_mode") not in ai.MODES
+                        or document.get("source_mode") not in {*ai.MODES, "document"}
                         or not isinstance(document.get("source_summary"), str)
                         or not re.fullmatch(r"[a-f0-9]{64}", document["source_summary"])):
                     raise ValueError("invalid quiz metadata")
@@ -163,9 +167,9 @@ class QuizManager:
             if not option["ready"]: raise QuizError(option["reason"], 409)
             folder = self.jobs.root / job_id
             try:
-                fingerprint = hashlib.sha256((folder / "summary.html").read_bytes()).hexdigest()
+                fingerprint = hashlib.sha256((folder / ("document.json" if job.get("kind") == "document" else "summary.html")).read_bytes()).hexdigest()
             except OSError:
-                raise QuizError("无法读取已保存总结，请检查文件后重试。", 409) from None
+                raise QuizError("无法读取已保存的出题材料，请检查文件后重试。", 409) from None
             mode = option["mode"]
             try:
                 cached = self.read(job_id)
@@ -182,7 +186,7 @@ class QuizManager:
             try:
                 state = self._update(job_id, status="preparing", progress=0, available=cached is not None,
                                      mode=mode, generation_id=generation_id, started_at=datetime.now(timezone.utc).isoformat(),
-                                     message=f"正在准备{ai.MODES[mode]}材料，生成 10 道单选题…", model=ai.MODEL)
+                                     message=f"正在准备{ai.MODES.get(mode, '上传文档')}材料，生成 10 道单选题…", model=ai.MODEL)
                 self.executor.submit(self._work, job, key, mode, fingerprint, generation_id)
             except (OSError, RuntimeError):
                 self.active = None
@@ -196,14 +200,18 @@ class QuizManager:
         temporary = folder / "quiz.json.tmp"
         started = time.monotonic()
         try:
-            content, parts = ai.prepare_materials(job, self.jobs.root, mode, PROMPT + SOURCE_PROMPTS[mode],
-                                                  lambda **values: self._update(job_id, **values))
+            if mode == "document":
+                content, parts = documents.prepare_materials(job, self.jobs.root, PROMPT + documents.DOCUMENT_PROMPT,
+                                                             lambda **values: self._update(job_id, **values))
+            else:
+                content, parts = ai.prepare_materials(job, self.jobs.root, mode, PROMPT + SOURCE_PROMPTS[mode],
+                                                      lambda **values: self._update(job_id, **values))
             payload = json.dumps({"model": ai.MODEL, "messages": [{"role": "user", "content": content}],
                                   "response_format": {"type": "json_object"}, "max_tokens": 12000,
                                   "stream": False, "thinking": {"type": "disabled"}}, ensure_ascii=False).encode("utf-8")
             if len(payload) > ai.MAX_BODY:
-                raise QuizError("出题材料请求过大，请拆分视频后重试。", 400)
-            self._update(job_id, status="generating", progress=None, message=f"正在根据{ai.MODES[mode]}出题，等待 DeepSeek 返回…")
+                raise QuizError("出题材料请求过大，请拆分文档或视频后重试。", 400)
+            self._update(job_id, status="generating", progress=None, message=f"正在根据{ai.MODES.get(mode, '上传文档')}出题，等待 DeepSeek 返回…")
             response = ai.call_deepseek(payload, key)
             self._update(job_id, status="validating", progress=85, message="正在校验 JSON、10 道题、选项和答案…")
             try:

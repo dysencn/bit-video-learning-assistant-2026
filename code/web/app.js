@@ -12,6 +12,7 @@ import {learningFilePage} from "/static/learning-file.js";
 import {workspaceNav, teachingAiPage} from "/static/teacher-workspace.js";
 import {assignmentBuilderPage} from "/static/assignment-builder.js";
 import { mountVideo } from "/static/video.js";
+import {mountDocumentQuiz} from "/static/document-quiz.js";
 import { liveQuizPage } from "/static/live-quiz.js";
 import { initializeApiKey } from "/static/ai-key.js";
 import { initializeXfyunCredentials } from "/static/xfyun-key.js";
@@ -81,7 +82,7 @@ function nav() {
   const item = (view, label, graphic) => `<a class="nav-link${current(view) ? " active" : ""}"
     href="${esc(href(view))}" target="_blank" rel="noopener" ${current(view) ? 'aria-current="page"' : ""}>${icon(graphic)}<span>${label}</span></a>`;
   return `<header class="nav"><a class="brand" href="${esc(user ? href("dashboard") : "/")}"><span class="brand-mark">${icon("layers")}</span><span>知学</span></a>
-    ${user ? `<nav class="nav-links" aria-label="主导航">${item("dashboard", "工作台", "home")}${item("video", "视频学习", "video")}${item("live-quiz", "课堂抢答", "target")}${user.role === "teacher" ? item("teaching", "课程与作业", "book") + item("records", "学情总览", "chart") : item("assignments", "作业", "book") + item("review-center", "错题与复习", "review") + item("learning-center", "学生画像", "chart")}${item("account", "账号", "user")}</nav><div class="nav-account"><a class="nav-bell" href="${esc(href("announcements"))}" target="_blank" rel="noopener" aria-label="公告">${icon("bell")}${unreadAnnouncements ? `<span class="nav-badge">${unreadAnnouncements > 99 ? "99+" : unreadAnnouncements}</span>` : ""}</a><span class="avatar small">${esc(user.name.slice(0,1))}</span><span class="identity">${esc(user.name)}<small>${user.role === "teacher" ? "教师 · 跨专业授课" : esc(majorName(user.major_id))}</small></span><button class="ghost" id="logout">退出</button></div>` : ""}</header><div class="notice" role="status" hidden></div>`;
+    ${user ? `<nav class="nav-links" aria-label="主导航">${item("dashboard", "工作台", "home")}${item("video", "资源处理", "video")}${item("live-quiz", "课堂抢答", "target")}${user.role === "teacher" ? item("teaching", "课程与作业", "book") + item("records", "学情总览", "chart") : item("assignments", "作业", "book") + item("review-center", "错题与复习", "review") + item("learning-center", "学生画像", "chart")}${item("account", "账号", "user")}</nav><div class="nav-account"><a class="nav-bell" href="${esc(href("announcements"))}" target="_blank" rel="noopener" aria-label="公告">${icon("bell")}${unreadAnnouncements ? `<span class="nav-badge">${unreadAnnouncements > 99 ? "99+" : unreadAnnouncements}</span>` : ""}</a><span class="avatar small">${esc(user.name.slice(0,1))}</span><span class="identity">${esc(user.name)}<small>${user.role === "teacher" ? "教师 · 跨专业授课" : esc(majorName(user.major_id))}</small></span><button class="ghost" id="logout">退出</button></div>` : ""}</header><div class="notice" role="status" hidden></div>`;
 }
 function layout(content, title) {
   document.title = `${title} · 知学`;
@@ -410,7 +411,7 @@ async function newCoursePage() {
 async function editCoursePage() {
   if (user.role !== "teacher") throw new Error("只有教师可以编辑课程");
   const id = encodeURIComponent(params.get("course") || "");
-  const [course, jobs] = await Promise.all([api(`/api/courses/${id}`), api("/api/jobs")]);
+  const [course, jobs] = await Promise.all([api(`/api/courses/${id}`), api("/api/jobs?kind=video")]);
   if (course.teacher_id !== user.id) throw new Error("只能编辑自己创建的课程");
   const archived = course.status === "archived";
   const sectionKeys = ["settings", "content", "questions"];
@@ -682,6 +683,7 @@ async function render() {
     root.querySelector(".shell").remove();
     root.append(document.getElementById("video-template").content.cloneNode(true));
     mountVideo(config, user, fileUrl);
+    mountDocumentQuiz(context());
     initializeXfyunCredentials(config, user);
     initializeApiKey(config, user).catch(error => tell(error.message));
     return;

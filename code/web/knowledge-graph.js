@@ -192,7 +192,7 @@ export async function knowledgeGraphPage(ctx, initialPoint) {
   const teacher = user.role === "teacher";
   const graph = await api(`${courseApi}/knowledge-graph`);
   const [course, jobs] = teacher
-    ? await Promise.all([api(courseApi), graph.editable && graph.nodes.length ? api("/api/jobs") : []])
+    ? await Promise.all([api(courseApi), graph.editable && graph.nodes.length ? api("/api/jobs?kind=video") : []])
     : [null, []];
   const nodes = new Map(graph.nodes.map(node => [node.id, node]));
   const requested = initialPoint || params.get("point");

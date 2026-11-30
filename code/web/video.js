@@ -340,7 +340,7 @@ async function poll(jobId) {
   }
 }
 async function refreshHistory(restore = false) {
-  const jobs = await api("/api/jobs");
+  const jobs = await api("/api/jobs?kind=video");
   $("history").replaceChildren();
   $("history-section").hidden = jobs.length === 0;
   for (const job of jobs) {
@@ -390,6 +390,7 @@ async function refreshHistory(restore = false) {
     const requested = new URLSearchParams(location.search).get("job");
     const active = jobs.find(job => activeStates.has(job.status));
     const job = requested ? await api(`/api/jobs/${encodeURIComponent(requested)}`) : active || jobs[0];
+    if (job?.kind === "document") return;
     if (job) { showJob(job); if (activeStates.has(job.status)) poll(job.id); }
   }
 }

@@ -4,4 +4,5 @@ numpy>=2.0,<3
 Pillow>=10.4,<13
 reportlab>=4.2,<5
 python-pptx>=1.0,<2
+PyMuPDF>=1.26,<2
 imageio-ffmpeg>=0.5,<1

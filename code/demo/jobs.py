@@ -44,7 +44,7 @@ class JobManager:
                     job["owner_id"] = DEMO_TEACHER
                     self._save(job)
                 if job["status"] in ACTIVE_STATES:
-                    job.update(status="interrupted", message="上次服务已退出，请重新选择视频处理。")
+                    job.update(status="interrupted", message="上次服务已退出，请重新上传文档。" if job.get("kind") == "document" else "上次服务已退出，请重新选择视频处理。")
                     self._save(job)
                     (path.parent / "input.part").unlink(missing_ok=True)
             except (OSError, ValueError, KeyError):
@@ -76,9 +76,10 @@ class JobManager:
         with self.lock:
             return copy.deepcopy(self.jobs.get(job_id))
 
-    def list(self, owner_id: str | None = None) -> list[dict]:
+    def list(self, owner_id: str | None = None, kind: str | None = None) -> list[dict]:
         with self.lock:
-            items = [j for j in self.jobs.values() if owner_id is None or j["owner_id"] == owner_id]
+            items = [j for j in self.jobs.values() if (owner_id is None or j["owner_id"] == owner_id)
+                     and (kind is None or j.get("kind", "video") == kind)]
             return [copy.deepcopy(job) for job in sorted(items, key=lambda j: j["created_at"], reverse=True)[:20]]
 
     def update(self, job_id: str, *, persist=True, **values):

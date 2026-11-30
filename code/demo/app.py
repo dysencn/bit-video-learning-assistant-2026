@@ -50,6 +50,7 @@ from .c_catalog import seed_c_course
 from .programming_ai import LABELS as CODE_AI_LABELS, prompt_for as code_ai_prompt
 from .live_quizzes import LiveQuizManager, LiveQuizError
 from .quizzes import QuizManager, ACTIVE as QUIZ_ACTIVE
+from .documents import DocumentManager, EXTENSIONS as DOCUMENT_EXTENSIONS, MAX_BYTES as DOCUMENT_MAX_BYTES
 from .analyses import AnalysisManager
 
 # Windows 下 Python 的 mimetypes 会把 .js 识别为 text/plain，浏览器会拒绝执行
@@ -107,6 +108,7 @@ FEATURES = {
     "course_audiences": True, "student_profiles": True, "python_programming": True,
     "ai_quiz": True, "ai_quiz_actions": True, "ai_analysis": True, "python_ai_advice": True,
     "c_programming": True, "c_ai_advice": True,
+    "document_quiz": True,
     "teacher_content": True, "assignments": True, "gradebook": True, "announcements": True,
     "teacher_workspace": True, "teaching_classes": True, "professional_classes": True,
     "assignment_practice_progress": True, "live_quiz": True, "independent_assignments": True,
@@ -1622,6 +1624,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         app.state.jobs = JobManager(jobs_root)
         app.state.summaries = SummaryManager(app.state.jobs)
         app.state.quizzes = QuizManager(app.state.jobs, app.state.summaries)
+        app.state.documents = DocumentManager(app.state.jobs)
         app.state.transcriptions = TranscriptionManager(app.state.jobs)
         app.state.accounts = AccountStore(jobs_root.parent / "accounts.json")
         app.state.learning = LearningStore(jobs_root.parent / "learning-platform.json")
@@ -1647,6 +1650,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
             store.save()
         yield
         app.state.programming.close()
+        app.state.documents.close()
         app.state.code_analyses.close()
         app.state.analyses.close()
         app.state.quizzes.close()
@@ -2182,6 +2186,8 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         job_id = payload.get("job_id") or None
         if job_id:
             job = find_job(request, str(job_id), owner_only=True)
+            if job.get("kind") == "document":
+                raise HTTPException(400, "文档任务用于 AI 出题，课程课件请关联视频提取任务。")
             if job["status"] != "completed":
                 raise HTTPException(400, "只能关联已完成的提取任务")
         chapter_id = str(payload.get("chapter_id", "")).strip() or course["chapters"][0]["id"]
@@ -4194,13 +4200,55 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
             store.save()
             return {**dict(record), "correct": correct, "answer": answer}
     @app.get("/api/jobs")
-    async def list_jobs(request: Request):
+    async def list_jobs(request: Request, kind: str | None = None):
         user = request.app.state.accounts.current(request)
-        return [summary_options(request, job) for job in request.app.state.jobs.list(owner_id=user["id"])]
+        if kind not in {None, "video", "document"}: raise HTTPException(400, "任务类型无效")
+        return [summary_options(request, job) for job in request.app.state.jobs.list(owner_id=user["id"], kind=kind)]
 
     def summary_options(request, job):
+        if job.get("kind") == "document":
+            return {**job, "quiz_options": request.app.state.quizzes.options(job)}
         return {**job, "summary_options": request.app.state.summaries.options(job),
                 "quiz_options": request.app.state.quizzes.options(job)}
+
+    @app.post("/api/documents", status_code=202)
+    async def upload_document(request: Request):
+        user = request.app.state.accounts.current(request)
+        filename = re.split(r"[/\\]", unquote(request.headers.get("x-filename", "document")))[-1]
+        filename = "".join(c for c in filename if c.isprintable())[:180]
+        suffix = Path(filename).suffix.lower()
+        if suffix not in DOCUMENT_EXTENSIONS:
+            raise HTTPException(400, "请选择 DOCX、PPTX、PDF 文档；旧版 DOC/PPT 需本机 LibreOffice 转换。")
+        try: declared = int(request.headers.get("content-length", "0"))
+        except ValueError: raise HTTPException(400, "文件大小无效") from None
+        if declared < 0 or declared > DOCUMENT_MAX_BYTES:
+            raise HTTPException(413, "单份文档最多 50 MB，请拆分后上传。")
+        manager, jobs = request.app.state.documents, request.app.state.jobs
+        if shutil.disk_usage(jobs.root).free < declared + 256*1024**2:
+            raise HTTPException(507, "磁盘空间不足，请为文档解析预留空间。")
+        try: job = manager.create(filename, user["id"])
+        except SummaryError as error: raise HTTPException(error.status_code, str(error)) from None
+        folder = jobs.root/job["id"]
+        temporary = folder/"input.part"
+        received = 0
+        try:
+            with temporary.open("wb") as stream:
+                async for chunk in request.stream():
+                    received += len(chunk)
+                    if received > DOCUMENT_MAX_BYTES:
+                        raise HTTPException(413, "单份文档最多 50 MB。")
+                    stream.write(chunk)
+            if not received or (declared and received != declared):
+                raise HTTPException(400, "文档为空或传入不完整，请重新上传。")
+            source = folder/("source"+suffix)
+            temporary.replace(source)
+            manager.start(job["id"], source)
+        except (ClientDisconnect, HTTPException, OSError, RuntimeError) as error:
+            manager.fail(job["id"], "文档传入失败，请检查文件和本地服务后重新上传。")
+            temporary.unlink(missing_ok=True)
+            if isinstance(error, HTTPException): raise
+            raise HTTPException(400 if isinstance(error, ClientDisconnect) else 507, "文档传入失败，请重试。") from None
+        return summary_options(request, jobs.get(job["id"]))
 
     @app.post("/api/jobs", status_code=202)
     async def upload(request: Request, profile: str = "balanced"):
@@ -4460,7 +4508,9 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
 
     @app.post("/api/jobs/{job_id}/summary", status_code=202)
     async def generate_summary(request: Request, job_id: str):
-        find_job(request, job_id, owner_only=True)
+        job = find_job(request, job_id, owner_only=True)
+        if job.get("kind") == "document":
+            raise HTTPException(400, "文档无需生成视频总结，请直接使用文档出题。")
         payload = await json_object(request) if await request.body() else {}
         regenerate = payload.get("regenerate", False)
         if not isinstance(regenerate, bool):

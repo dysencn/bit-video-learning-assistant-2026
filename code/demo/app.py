@@ -34,7 +34,8 @@ from .teaching_catalog import upgrade_teaching_samples
 from .demo_assignments import upgrade_assignment_titles
 from .demo_examples import upgrade_demo_examples
 from .assignment_questions import (answers_visible, record_answers_visible, upgrade_independent_assignments, validate_questions)
-from .learning_metrics import (READING_THRESHOLD, build_profiles, class_progress, scoped_reading_progress,
+from .learning_metrics import (READING_THRESHOLD, build_profiles, class_progress, course_resource_counts,
+                               scoped_reading_progress, teaching_week_view,
                                teacher_analytics as aggregate_teacher)
 from .knowledge_graph import (build_graph_update, evidence_view, graph_view, mastery_plan_order,
                               review_diagnosis, student_mastery)
@@ -1252,6 +1253,17 @@ def _iso_utc(value):
     return value.astimezone(timezone.utc).isoformat()
 
 
+def _teaching_week(value=None):
+    try:
+        day = date.today() if value is None else date.fromisoformat(value)
+        monday = day - timedelta(days=day.weekday())
+        if monday <= date.max - timedelta(days=6):
+            return monday
+    except (TypeError, ValueError):
+        pass
+    raise HTTPException(400, "请选择有效的教学周日期")
+
+
 def _is_retired(item):
     """Retired content stays in the course for history, but is hidden from students."""
     return isinstance(item, dict) and item.get("status") == "retired"
@@ -1806,10 +1818,13 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         return request.app.state.learning.public_course(course, include_answers=False, bank_answers=True)
 
     @app.get("/api/courses/{course_id}/class-progress")
-    async def get_class_progress(request: Request, course_id: str):
+    async def get_class_progress(request: Request, course_id: str, week_start: str | None = None):
         selected = owned_course(request, course_id)
         students = request.app.state.accounts.students()
         store = request.app.state.learning
+        current_week = _teaching_week()
+        week = _teaching_week(week_start) if week_start else current_week
+        week_key = week.isoformat()
         with store.lock:
             code = course_code_key(selected)
             courses = [course for course in store.data["courses"]
@@ -1820,9 +1835,57 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
             opened = [assignment for assignment in store.data.get("assignments", [])
                       if assignment["course_id"] in course_ids and assignment.get("status") in {"published", "closed"}
                       and _assignment_state(assignment, now) != "upcoming"]
-            return {"title": selected["title"], "course_code": code,
-                    "classes": class_progress(courses, store.data["submissions"], students,
-                                              store.data.get("enrollments", []), opened)}
+            history = store.data.get("teaching_weeks", {})
+            classes = class_progress(courses, store.data["submissions"], students,
+                                     store.data.get("enrollments", []), opened)
+            for course, row in zip(courses, classes):
+                row.update(teacher=course["teacher"], resources=course_resource_counts(course),
+                           weekly=teaching_week_view(course, history.get(course["id"], {}), week_key, include_ids=True),
+                           teaching_chapters=[{"id": chapter["id"], "title": chapter["title"]}
+                                              for chapter in course.get("chapters", [])])
+            terms = {course.get("term") or "" for course in courses if course["status"] == "published"}
+            # For other teachers' published classes, share the teaching summary and resource counts only.
+            peers = [{"teacher": course["teacher"], "teaching_class": course.get("teaching_class", ""),
+                      "term": course.get("term", ""), "status": course["status"],
+                      "resources": course_resource_counts(course),
+                      "weekly": teaching_week_view(course, history.get(course["id"], {}), week_key)}
+                     for course in store.data["courses"]
+                     if code and course["teacher_id"] != selected["teacher_id"] and course["status"] == "published"
+                     and course_code_key(course) == code and (course.get("term") or "") in terms]
+            return {"title": selected["title"], "course_code": code, "week_start": week_key,
+                    "week_end": (week + timedelta(days=6)).isoformat(), "current_week": current_week.isoformat(),
+                    "classes": classes, "peer_classes": peers}
+
+    @app.put("/api/courses/{course_id}/teaching-weeks/{week_start}")
+    async def save_teaching_week(request: Request, course_id: str, week_start: str):
+        payload = await json_object(request)
+        course = editable_course(request, course_id)
+        week_key = _teaching_week(week_start).isoformat()
+        ids = payload.get("chapter_ids")
+        if not isinstance(ids, list) or any(not isinstance(chapter_id, str) for chapter_id in ids):
+            raise HTTPException(400, "教学章节格式无效")
+        selected = set(ids)
+        store = request.app.state.learning
+        with store.lock:
+            chapters = {chapter["id"]: chapter["title"] for chapter in course.get("chapters", [])}
+            if not selected <= chapters.keys():
+                raise HTTPException(400, "只能登记本教学班的章节")
+            previous = store.data.get("teaching_weeks")
+            weeks = previous or {}
+            history = weeks.get(course_id, {})
+            entries = [{"id": chapter_id, "title": title} for chapter_id, title in chapters.items() if chapter_id in selected]
+            if entries != history.get(week_key):
+                history = {**history, week_key: entries}
+                store.data["teaching_weeks"] = {**weeks, course_id: history}
+                try:
+                    store.save()
+                except OSError:
+                    if previous is None:
+                        store.data.pop("teaching_weeks", None)
+                    else:
+                        store.data["teaching_weeks"] = previous
+                    raise HTTPException(507, "本周教学记录未保存，请重试") from None
+            return teaching_week_view(course, history, week_key, include_ids=True)
 
     @app.get("/api/courses/{course_id}/knowledge-graph")
     async def get_knowledge_graph(request: Request, course_id: str):

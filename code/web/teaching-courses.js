@@ -8,8 +8,6 @@ export async function teachingCoursesPage(ctx) {
   if (user.role !== "teacher") throw new Error("请使用教师账号查看课程与教学班");
   const courses = await api("/api/courses");
   const key = course => course.course_code?.trim() ? `subject:${course.course_code.trim().toUpperCase()}` : `class:${course.id}`;
-  const classCounts = new Map();
-  for (const course of courses) classCounts.set(key(course), (classCounts.get(key(course)) || 0) + 1);
   const activeCourses = courses.filter(course => course.status !== "archived");
   const subjects = new Set(activeCourses.map(key));
   const results = await Promise.allSettled(courses.map(course => course.status === "archived" ? [] : api(`/api/courses/${encodeURIComponent(course.id)}/assignments`)));
@@ -44,7 +42,7 @@ export async function teachingCoursesPage(ctx) {
       !term && state.status === "all" && state.major === "all" && state.sort === "updated";
     root.querySelector("#catalog-result-count").textContent = `${groups.length} 门课程 · ${filtered.length} 个教学班`;
     root.querySelector("#catalog-results").innerHTML = groups.slice((state.page-1)*6,state.page*6).map(group => `<section class="subject-card"><div class="subject-heading"><span class="subject-symbol">${icon(group.code.startsWith("DL") || group.code.startsWith("ML") ? "target" : "layers")}</span><div><span class="eyebrow">${esc(group.code || "课程")}</span><h2>${esc(group.title)}</h2></div><span class="subject-class-count">${group.courses.length} 个教学班</span>
-      ${classCounts.get(key(group.courses[0])) > 1 ? `<a class="secondary small subject-progress" href="${esc(href("class-progress", {course:group.courses[0].id}))}">${icon("chart")}班级进度</a>` : ""}</div>
+      <a class="secondary small subject-progress" href="${esc(href("class-progress", {course:group.courses[0].id}))}">${icon("chart")}班级进度</a></div>
       <div class="teaching-class-list">${group.courses.sort((a,b) => (a.teaching_class || "").localeCompare(b.teaching_class || "","zh-CN")).map(course => {
         const items = assignments.get(course.id);
         const open = items?.filter(a => ["open","late"].includes(a.state)).length;

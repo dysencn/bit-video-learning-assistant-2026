@@ -32,6 +32,7 @@ export const progressBar = (rate, label) => {
 export const assignmentSubmissionText = item => item.attempts
   ? `已提交 ${item.attempts} / ${item.max_attempts} 次`
   : `未提交 · 最多 ${item.max_attempts} 次`;
+export const resourceKinds = ["课件", "视频", "文档", "图文讲义", "实验讲义"];
 
 export const stateTag = student => student.not_started ? '<span class="tag neutral">待开始</span>'
   : student.needs_attention ? '<span class="tag attention">需关注</span>' : '<span class="tag published">正常</span>';

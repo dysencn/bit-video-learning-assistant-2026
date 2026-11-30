@@ -13,30 +13,57 @@
 #platform .teaching-tabs a:hover{color:var(--accent);background:var(--surface)}
 #platform .teaching-tabs .ui-icon{width:15px;height:15px}
 #platform .course-editor-layout>.page-heading{margin-top:0}
-#platform .class-progress-filter{display:flex;justify-content:flex-end;margin-bottom:12px}
+#platform .page-heading.class-progress-heading{margin-bottom:18px}
+#platform .class-progress-filter{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px 20px;margin-bottom:12px}
 #platform .class-progress-filter label{display:flex;align-items:center;gap:10px}
 #platform .class-progress-filter select{width:auto;max-width:min(46vw,220px)}
+#platform .class-progress-week-picker{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+#platform .class-progress-week-picker input{width:auto;max-width:min(52vw,190px)}
 #platform .class-progress-list{display:grid;gap:12px}
 #platform .class-progress-row{padding:18px 20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--panel-radius)}
+#platform .class-progress-row.is-owned{border-color:var(--accent-line)}
 #platform .class-progress-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
 #platform .class-progress-identity>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
 #platform .class-progress-identity h2{font-size:21px;overflow-wrap:anywhere}
 #platform .class-progress-identity p,#platform .class-progress-metric small{font-size:14px;color:var(--muted)}
 #platform .class-progress-identity p{margin-top:5px;overflow-wrap:anywhere}
+#platform .class-progress-identity>p+.tag{margin-top:8px}
+#platform .class-progress-student{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;margin:2px 0 12px}
 #platform .class-progress-metric{min-width:0}
 #platform .class-progress-metric-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:15px;font-weight:650;overflow-wrap:anywhere}
 #platform .class-progress-metric-heading b{color:var(--accent);font-size:23px;font-variant-numeric:tabular-nums}
-#platform .class-progress-metric progress{display:block;height:6px;margin:5px 0}
+#platform :is(.class-progress-metric,.class-progress-teaching) progress{display:block;height:6px;margin:5px 0}
+#platform .class-progress-week-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;margin-top:6px;font-size:14px}
+#platform .class-progress-week-heading button.secondary{min-height:44px;font-size:14px;white-space:nowrap}
+#platform :is(.class-progress-teaching,.class-progress-resources) p{font-size:14px;margin-top:5px}
+#platform .class-progress-chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 0;padding:0;list-style:none}
+#platform .class-progress-chips li{padding:4px 8px;border-radius:6px;background:var(--surface-2);color:var(--ink-soft);font-size:13px;overflow-wrap:anywhere;min-width:0;max-width:100%}
+#platform .class-progress-chips strong{margin-inline-start:3px;color:var(--accent);font-variant-numeric:tabular-nums}
 #platform .class-progress-chapters{margin-top:14px;border-top:1px solid var(--line)}
 #platform :is(.class-progress-chapters,.class-progress-method)>summary{min-height:44px;padding:10px 0;color:var(--accent);font-weight:650;cursor:pointer}
+#platform .class-progress-chapters>summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;list-style:none}
+#platform .class-progress-chapters>summary::-webkit-details-marker{display:none}
+#platform .class-progress-chapters>summary::before{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg);margin-right:2px}
+#platform .class-progress-chapters[open]>summary::before{transform:rotate(45deg)}
+#platform .class-progress-student-totals{display:flex;flex-wrap:wrap;gap:4px 14px;margin-inline-start:auto;color:var(--muted);font-size:14px;font-weight:500}
+#platform .class-progress-student-totals b{color:var(--accent);font-variant-numeric:tabular-nums}
 #platform .class-progress-chapter-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
 #platform .class-progress-chapter-list .class-progress-metric{padding:10px 12px;background:var(--surface-1);border-radius:8px}
 #platform .class-progress-chapter-list .class-progress-metric-heading b{font-size:18px}
 #platform .class-progress-method{margin-top:12px}
+#platform .teaching-week-dialog fieldset{min-width:0;margin-top:14px;padding:6px 12px 10px;border:1px solid var(--line);border-radius:8px}
+#platform .teaching-week-dialog legend{padding-inline:4px;font-weight:650}
+#platform #teaching-week-chapters{max-height:42vh;overflow:auto}
+#platform .teaching-week-dialog label{display:flex;align-items:center;gap:9px;padding:6px 2px;min-height:44px;margin:0;font-size:15px;color:var(--ink);overflow-wrap:anywhere;cursor:pointer}
+#platform .teaching-week-dialog form>p:not([hidden]){margin-top:8px}
+#platform #teaching-week-error{color:var(--danger)}
 @media(max-width:660px){
   #platform .class-progress-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
   #platform .class-progress-identity{grid-column:1/-1}
   #platform .class-progress-row{padding:14px}
+}
+@media(max-width:420px){
+  #platform .class-progress-summary{grid-template-columns:minmax(0,1fr)}
 }
 #platform .course-editor-layout .editor{padding:25px;border:1px solid var(--line);background:var(--surface);border-radius:13px;margin-top:22px}
 #platform .course-editor-layout .editor>h2{margin-bottom:12px}

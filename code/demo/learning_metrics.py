@@ -38,6 +38,29 @@ def _is_practice(record):
     return not record.get("assignment_id") and record.get("type") != "ai_quiz"
 
 
+def course_resource_counts(course):
+    resources = course.get("resources", [])
+    counts = Counter(str(resource.get("kind") or "").strip() or "课件" for resource in resources)
+    return {"total": len(resources), "by_kind": dict(counts),
+            "linked_pdfs": sum(bool(resource.get("job_id")) for resource in resources)}
+
+
+def teaching_week_view(course, history, week_start, *, include_ids=False):
+    chapters = {chapter["id"]: chapter["title"] for chapter in course.get("chapters", [])}
+    weekly = history.get(week_start, [])
+    through_week = [entries for week, entries in history.items() if week <= week_start]
+    covered = {entry["id"] for entries in through_week for entry in entries} & chapters.keys()
+    cumulative = _rate(len(covered), len(chapters))
+    if not through_week:
+        cumulative["value"] = None
+    view = {"recorded": week_start in history,
+            "chapter_titles": [chapters.get(entry["id"], entry["title"]) for entry in weekly],
+            "cumulative": cumulative}
+    if include_ids:
+        view["chapter_ids"] = [entry["id"] for entry in weekly if entry["id"] in chapters]
+    return view
+
+
 def class_progress(courses, submissions, students, enrollments, opened_assignments):
     course_ids = {course["id"] for course in courses}
     records_by_course = defaultdict(list)

@@ -9,6 +9,7 @@ import {teachingCoursesPage} from "/static/teaching-courses.js";
 import {classStudentsPage} from "/static/class-students.js";
 import {classProgressPage} from "/static/class-progress.js";
 import {renderWorkbench} from "/static/workbench.js";
+import {loginIllustration} from "/static/login-illustration.js";
 import {learningFilePage} from "/static/learning-file.js";
 import {workspaceNav, teachingAiPage} from "/static/teacher-workspace.js";
 import {assignmentBuilderPage} from "/static/assignment-builder.js";
@@ -136,12 +137,20 @@ async function loginPage(message = "") {
       <span class="avatar small" aria-hidden="true">${esc(example.name.slice(0, 1))}</span>
       <span><strong>${esc(example.name)}</strong><small>${esc(majorName(example.major_id))}</small></span>
       ${icon("arrow")}</button>`).join("")}</div></div>`).join("");
-  layout(`<div class="auth-grid">
+  layout(`<div class="login-layout"><div class="auth-grid">
+    <div class="login-story">
+      <div class="login-story-copy">
+        <p class="login-story-title">从课堂学习<br><span>到课后巩固</span></p>
+        <p class="login-story-caption">视频学习、作业和复习，在同一个学习空间完成。</p>
+      </div>
+      ${loginIllustration}
+    </div>
     <div class="form-card auth-card"><h1>登录知学</h1>
       ${message ? `<p id="login-message" class="warning" role="status">${esc(message)}</p>` : ""}
       <div class="auth-tabs" role="group" aria-label="登录或注册"><button id="login-tab" type="button" aria-pressed="true">账号登录</button><button id="register-tab" type="button" aria-pressed="false">注册账号</button></div>
-      <div id="auth-form"></div></div>
-    <section class="demo-panel" aria-labelledby="demo-title"><h2 id="demo-title">演示账号</h2>${demoGroups}
+      <div id="auth-form"></div></div></div>
+    <section class="demo-panel" aria-labelledby="demo-title"><div class="login-demo-head"><h2 id="demo-title">演示账号</h2>
+      <p>选择一个账号，自动填入登录信息。</p></div><div class="login-demo-groups">${demoGroups}</div>
       <details class="section-disclosure"><summary>查看账号和密码</summary><div class="table-scroll">
       <table><thead><tr><th scope="col">姓名</th><th scope="col">账号</th><th scope="col">密码</th></tr></thead>
       <tbody>${examples.map(example => `<tr><th scope="row">${esc(example.name)}</th><td><code>${esc(example.username)}</code></td><td><code>${esc(example.password)}</code></td></tr>`).join("")}</tbody></table>

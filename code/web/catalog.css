@@ -15,8 +15,9 @@
 #platform .catalog-result-heading .muted{font-size:11px}
 #platform .subject-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:23px;align-items:start}
 #platform section.subject-card{margin:0;padding:23px;border:1px solid var(--line);border-radius:15px;background:var(--surface);min-width:0;overflow:hidden}
-#platform .subject-heading{display:flex;align-items:center;gap:13px}
-#platform .subject-heading>div{flex:1;min-width:0}
+#platform .subject-heading{display:flex;align-items:center;flex-wrap:wrap;gap:13px}
+#platform .subject-heading>div{flex:1 1 7em;min-width:0}
+#platform .subject-heading .subject-progress{margin-inline-start:auto;min-height:44px}
 #platform .subject-heading h2{font-size:19px;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}
 #platform .subject-heading .eyebrow{font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:2px}
 #platform .subject-symbol{width:45px;height:47px;display:grid;place-items:center;border-radius:12px;background:var(--surface-2);color:var(--accent);flex-shrink:0}

@@ -7,6 +7,7 @@ import { assignmentsPage, assignmentDetailPage, gradebookPage, studentDetailPage
          announcementsPage } from "/static/course-pages.js";
 import {teachingCoursesPage} from "/static/teaching-courses.js";
 import {classStudentsPage} from "/static/class-students.js";
+import {classProgressPage} from "/static/class-progress.js";
 import {renderWorkbench} from "/static/workbench.js";
 import {learningFilePage} from "/static/learning-file.js";
 import {workspaceNav, teachingAiPage} from "/static/teacher-workspace.js";
@@ -73,7 +74,7 @@ function tell(message) {
 }
 function nav() {
   const current = view => page === view
-    || (view === "teaching" && user?.role === "teacher" && ["edit-course","class-students","assignment-builder","new-course","assignments","teaching-ai","gradebook","announcements","knowledge-graph","knowledge-feedback"].includes(page))
+    || (view === "teaching" && user?.role === "teacher" && ["edit-course","class-students","class-progress","assignment-builder","new-course","assignments","teaching-ai","gradebook","announcements","knowledge-graph","knowledge-feedback"].includes(page))
     || (view === "learning-center" && user?.role === "student" && ["profile","records"].includes(page))
     || (view === "assignments" && page === "assignment")
     || (view === "announcements" && page === "knowledge-review")
@@ -452,7 +453,7 @@ async function editCoursePage() {
     <div class="item-actions"><button class="ghost small" type="button" data-move-question="${esc(q.id)}" data-direction="-1" ${index === 0 ? "disabled" : ""}>上移</button><button class="ghost small" type="button" data-move-question="${esc(q.id)}" data-direction="1" ${index === activeQuestions.length - 1 ? "disabled" : ""}>下移</button></div>
   </details></div>`).join("");
   const retiredRows = retiredQuestions.length ? `<details class="retired-list"><summary>已停用题目 ${retiredQuestions.length} 道（学生端不显示）</summary>${retiredQuestions.map(q => `<div class="editor-item retired-item"><div class="editor-item-head"><div><b>${esc(q.text)}</b><small>已停用 · ${esc(chapterName(q.chapter_id))}</small></div><button class="ghost small" type="button" data-restore-question="${esc(q.id)}">恢复题目</button></div>${questionForm(q)}</div>`).join("")}</details>` : "";
-  layout(`${workspaceNav(context(), course, section)}<div class="course-editor-layout"><div class="page-heading"><div><h1 id="course-panel-title"></h1><p class="muted" id="course-panel-description"></p></div><div class="actions">${link("course", "学生视角预览", "secondary", {course:course.id, preview:"1"})}<button class="ghost" id="refresh">${icon("refresh")}刷新</button></div></div>
+  layout(`${workspaceNav(context(), course, section)}<div class="course-editor-layout"><div class="page-heading"><div><h1 id="course-panel-title"></h1><p class="muted" id="course-panel-description"></p></div><button class="ghost" id="refresh">${icon("refresh")}刷新</button></div>
     ${archived ? '<p class="warning">课程已归档，学生无法访问；恢复后可继续编辑。</p>' : ""}
     <div id="course-action-result" role="status"></div>
     <div data-course-panel="settings"><section class="editor"><h2>课程信息</h2><form id="course-settings"><div class="editor-fields"><label>课程名称<input name="title" maxlength="80" value="${esc(course.title)}" required></label><label>分类<input name="category" maxlength="40" value="${esc(course.category || "")}" placeholder="python / deep-learning"></label><label>难度<input name="level" maxlength="40" value="${esc(course.level || "")}" placeholder="零基础 / 进阶"></label><label>学时<input name="duration" maxlength="40" value="${esc(course.duration || "")}" placeholder="约 3 小时"></label></div><div class="editor-fields"><label>课程代码<input name="course_code" maxlength="40" value="${esc(course.course_code || "")}" placeholder="同一课程的不同班使用相同代码"></label><label>教学班<input name="teaching_class" maxlength="60" value="${esc(course.teaching_class || "")}" placeholder="例如：2026级 01班"></label><label>学期<input name="term" maxlength="40" value="${esc(course.term || "")}" placeholder="例如：2026年秋季"></label></div><label>课程简介<textarea name="description" maxlength="300">${esc(course.description || "")}</textarea></label><div class="actions"><button class="secondary" type="submit">保存课程信息</button></div></form></section>
@@ -698,6 +699,7 @@ async function render() {
   if (page === "knowledge-graph") return knowledgeGraphPage(context());
   if (page === "knowledge-feedback") return knowledgeFeedbackPage(context());
   if (page === "knowledge-review") return knowledgeReviewPage();
+  if (page === "class-progress") return classProgressPage(context());
   if (!views[page]) throw new Error("页面不存在");
   await views[page]();
 }

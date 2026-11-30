@@ -6,6 +6,7 @@ const paths = {
   video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/>',
   review: '<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/><path d="M12 7v5l3 2"/>',
   chart: '<path d="M4 3v17h17M8 15l4-5 4 2 5-7"/>',
+  settings: '<path d="M10 3h4l.8 3.1 1.5.9 3-1 2 3.5-2.3 2.1v1.8l2.3 2.1-2 3.5-3-1-1.5.9-.8 3.1h-4l-.8-3.1-1.5-.9-3 1-2-3.5L5 13.4v-1.8L2.7 9.5l2-3.5 3 1 1.5-.9L10 3Z"/><circle cx="12" cy="12.5" r="3"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
   plus: '<path d="M12 4v16M4 12h16"/>',

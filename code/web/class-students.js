@@ -2,7 +2,7 @@ import {esc, icon} from "/static/ui.js";
 import {workspaceNav, teachingCourse} from "/static/teacher-workspace.js";
 
 export async function classStudentsPage(ctx) {
-  const {api, layout, root, tell, majorName, link} = ctx;
+  const {api, layout, root, tell, majorName} = ctx;
   const selection = await teachingCourse(ctx);
   if (!selection) return;
   const {course} = selection;
@@ -11,7 +11,7 @@ export async function classStudentsPage(ctx) {
   let selected = new Set(data.student_ids);
   let search = "", filter = "all", saving = false;
   layout(`${workspaceNav(ctx, course, "students")}
-    <div class="page-heading"><div><h1>班级学生</h1><p class="muted">移出学生后，历史作答仍可查看。</p></div>${link("course", "预览学生页面", "secondary", {course:course.id, preview:"1"})}</div>
+    <div class="page-heading"><div><h1>班级学生</h1><p class="muted">移出学生后，历史作答仍可查看。</p></div></div>
     <div class="catalog-stats roster-stats"><div><b id="roster-saved-count">${data.student_count}</b><span>本班学生</span></div><div><b id="roster-selected-count">${selected.size}</b><span>当前选择</span></div><div><b>${esc(majorName(course.major_ids[0]))}</b><span>学生专业</span></div></div>
     <section class="roster-panel"><div class="roster-toolbar"><label class="roster-search"><span class="sr-only">搜索学生</span><input id="roster-search" type="search" placeholder="搜索姓名或账号"></label><label><span class="sr-only">学生范围</span><select id="roster-filter"><option value="all">全部同专业学生</option><option value="enrolled">本班学生</option><option value="available">可加入学生</option><option value="other">已在其他班</option></select></label><button class="secondary" id="roster-select">全选可加入</button><button class="ghost" id="roster-clear">清空选择</button></div>
     <div class="table-scroll"><table class="roster-table"><thead><tr><th>加入本班</th><th>学生</th><th>账号</th><th>分班状态</th></tr></thead><tbody id="roster-rows"></tbody></table></div><div id="roster-error" class="roster-error" role="alert" hidden></div></section>

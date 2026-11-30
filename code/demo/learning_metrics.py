@@ -38,6 +38,55 @@ def _is_practice(record):
     return not record.get("assignment_id") and record.get("type") != "ai_quiz"
 
 
+def class_progress(courses, submissions, students, enrollments, opened_assignments):
+    course_ids = {course["id"] for course in courses}
+    records_by_course = defaultdict(list)
+    assignments_by_course = defaultdict(set)
+    for record in submissions:
+        if record["course_id"] in course_ids:
+            records_by_course[record["course_id"]].append(record)
+    for assignment in opened_assignments:
+        assignments_by_course[assignment["course_id"]].add(assignment["id"])
+
+    rows = []
+    for course in courses:
+        course_id = course["id"]
+        members = {student["id"] for student in students if accepts_student(course, student, enrollments)}
+        size = len(members)
+        available = course["status"] != "draft" and course.get("archived_from_status") != "draft"
+        chapter_by_question = {question["id"]: question.get("chapter_id")
+                               for question in course.get("questions", []) + course.get("programming_questions", [])
+                               if available and question.get("status") != "retired"}
+        practice_chapters = set(chapter_by_question.values())
+        chapters = {chapter["id"]: chapter["title"] for chapter in course.get("chapters", [])
+                    if chapter["id"] in practice_chapters}
+        assignment_ids = assignments_by_course[course_id] if available else set()
+        practiced = defaultdict(set)
+        submitted = set()
+        for record in records_by_course[course_id]:
+            student_id = record["student_id"]
+            if student_id not in members:
+                continue
+            assignment_id = record.get("assignment_id")
+            if assignment_id in assignment_ids:
+                submitted.add((student_id, assignment_id))
+            elif _is_practice(record):
+                touched = {record.get("chapter_id")}
+                touched.update(detail.get("chapter_id") or chapter_by_question.get(detail.get("question_id"))
+                               for detail in record.get("details") or [])
+                for chapter_id in touched & chapters.keys():
+                    practiced[chapter_id].add(student_id)
+        rows.append({
+            "course_id": course_id, "teaching_class": course.get("teaching_class", ""),
+            "term": course.get("term", ""), "status": course["status"], "student_count": size,
+            "practice": _rate(sum(len(group) for group in practiced.values()), size * len(chapters)),
+            "assignments": _rate(len(submitted), size * len(assignment_ids)),
+            "chapters": [{"id": chapter_id, "title": title, **_rate(len(practiced[chapter_id]), size)}
+                         for chapter_id, title in chapters.items()],
+        })
+    return rows
+
+
 def _assignment_axes(items, eligible, assignments, now):
     attempts = defaultdict(list)
     for record in items:

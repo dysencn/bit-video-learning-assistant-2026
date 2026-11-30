@@ -15,8 +15,12 @@ def is_enrolled(course, student, enrollments):
         and item.get("status", "active") == "active" for item in enrollments)
 
 
+def course_code_key(course):
+    return str(course.get("course_code") or "").strip().upper()
+
+
 def subject_key(course):
-    code = str(course.get("course_code") or "").strip().upper()
+    code = course_code_key(course)
     return (code, str(course.get("term") or "").strip()) if code else (course["id"], "")
 
 

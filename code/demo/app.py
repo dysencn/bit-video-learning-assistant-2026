@@ -34,11 +34,11 @@ from .teaching_catalog import upgrade_teaching_samples
 from .demo_assignments import upgrade_assignment_titles
 from .demo_examples import upgrade_demo_examples
 from .assignment_questions import (answers_visible, record_answers_visible, upgrade_independent_assignments, validate_questions)
-from .learning_metrics import (READING_THRESHOLD, build_profiles, scoped_reading_progress,
+from .learning_metrics import (READING_THRESHOLD, build_profiles, class_progress, scoped_reading_progress,
                                teacher_analytics as aggregate_teacher)
 from .knowledge_graph import (build_graph_update, evidence_view, graph_view, mastery_plan_order,
                               review_diagnosis, student_mastery)
-from .enrollments import is_enrolled, matches_major, subject_key, upgrade_enrollments, replace_roster
+from .enrollments import course_code_key, is_enrolled, matches_major, subject_key, upgrade_enrollments, replace_roster
 from .accounts import AccountStore, DEMO_STUDENT, DEMO_TEACHER
 from .summaries import SummaryManager, SummaryError, SUMMARY_CSP
 from . import summaries as summary_service
@@ -1804,6 +1804,25 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         """预览自主练习题库及公开解答，隐藏判题用例和已停用题目。"""
         course = owned_course(request, course_id)
         return request.app.state.learning.public_course(course, include_answers=False, bank_answers=True)
+
+    @app.get("/api/courses/{course_id}/class-progress")
+    async def get_class_progress(request: Request, course_id: str):
+        selected = owned_course(request, course_id)
+        students = request.app.state.accounts.students()
+        store = request.app.state.learning
+        with store.lock:
+            code = course_code_key(selected)
+            courses = [course for course in store.data["courses"]
+                       if course["teacher_id"] == selected["teacher_id"]
+                       and (course["id"] == course_id or (code and course_code_key(course) == code))]
+            course_ids = {course["id"] for course in courses}
+            now = datetime.now(timezone.utc)
+            opened = [assignment for assignment in store.data.get("assignments", [])
+                      if assignment["course_id"] in course_ids and assignment.get("status") in {"published", "closed"}
+                      and _assignment_state(assignment, now) != "upcoming"]
+            return {"title": selected["title"], "course_code": code,
+                    "classes": class_progress(courses, store.data["submissions"], students,
+                                              store.data.get("enrollments", []), opened)}
 
     @app.get("/api/courses/{course_id}/knowledge-graph")
     async def get_knowledge_graph(request: Request, course_id: str):

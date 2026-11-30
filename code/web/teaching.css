@@ -2,12 +2,42 @@
 #platform .teaching-context{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:5px 0 15px;font-size:13px}
 #platform .teaching-context>span:first-child{display:flex;gap:6px;align-items:center;color:var(--muted)}
 #platform .teaching-context>b{font-size:16px;color:var(--ink)}
+#platform .teaching-context-tools{display:flex;align-items:center;gap:8px;margin-inline-start:auto;flex:none}
+#platform .teaching-context-tools a,#platform .class-progress-heading .actions>a{min-height:44px;font-size:14px}
+#platform .teaching-context-tools .workspace-settings{width:44px;height:44px;padding:0}
+#platform .teaching-context-tools .workspace-settings .ui-icon{width:19px;height:19px}
+#platform .teaching-context-tools .workspace-settings[aria-current="page"]{color:var(--accent);background:var(--accent-soft);border-color:var(--accent-line)}
 #platform .teaching-tabs{display:flex;gap:5px;padding:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;overflow-x:auto;margin-bottom:28px;max-width:100%}
 #platform .teaching-tabs a{display:flex;align-items:center;justify-content:center;gap:7px;flex:1;white-space:nowrap;padding:11px 13px;border-radius:8px;font-size:12px;color:var(--accent);text-decoration:none}
 #platform .teaching-tabs a.active{background:var(--surface);color:var(--accent);font-weight:750;box-shadow:0 2px 6px var(--shadow)}
 #platform .teaching-tabs a:hover{color:var(--accent);background:var(--surface)}
 #platform .teaching-tabs .ui-icon{width:15px;height:15px}
 #platform .course-editor-layout>.page-heading{margin-top:0}
+#platform .class-progress-filter{display:flex;justify-content:flex-end;margin-bottom:12px}
+#platform .class-progress-filter label{display:flex;align-items:center;gap:10px}
+#platform .class-progress-filter select{width:auto;max-width:min(46vw,220px)}
+#platform .class-progress-list{display:grid;gap:12px}
+#platform .class-progress-row{padding:18px 20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--panel-radius)}
+#platform .class-progress-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+#platform .class-progress-identity>div{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+#platform .class-progress-identity h2{font-size:21px;overflow-wrap:anywhere}
+#platform .class-progress-identity p,#platform .class-progress-metric small{font-size:14px;color:var(--muted)}
+#platform .class-progress-identity p{margin-top:5px;overflow-wrap:anywhere}
+#platform .class-progress-metric{min-width:0}
+#platform .class-progress-metric-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:15px;font-weight:650;overflow-wrap:anywhere}
+#platform .class-progress-metric-heading b{color:var(--accent);font-size:23px;font-variant-numeric:tabular-nums}
+#platform .class-progress-metric progress{display:block;height:6px;margin:5px 0}
+#platform .class-progress-chapters{margin-top:14px;border-top:1px solid var(--line)}
+#platform :is(.class-progress-chapters,.class-progress-method)>summary{min-height:44px;padding:10px 0;color:var(--accent);font-weight:650;cursor:pointer}
+#platform .class-progress-chapter-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+#platform .class-progress-chapter-list .class-progress-metric{padding:10px 12px;background:var(--surface-1);border-radius:8px}
+#platform .class-progress-chapter-list .class-progress-metric-heading b{font-size:18px}
+#platform .class-progress-method{margin-top:12px}
+@media(max-width:660px){
+  #platform .class-progress-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #platform .class-progress-identity{grid-column:1/-1}
+  #platform .class-progress-row{padding:14px}
+}
 #platform .course-editor-layout .editor{padding:25px;border:1px solid var(--line);background:var(--surface);border-radius:13px;margin-top:22px}
 #platform .course-editor-layout .editor>h2{margin-bottom:12px}
 #platform .course-publish-bar{display:flex;justify-content:space-between;align-items:center;gap:15px;margin:28px 0 9px;padding:20px 24px;border:1px solid var(--line);background:var(--surface-2);border-radius:12px}

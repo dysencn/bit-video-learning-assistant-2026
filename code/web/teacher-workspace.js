@@ -5,7 +5,6 @@ import {knowledgePointOptions, selectedKnowledgePoints} from "/static/ai-quiz-ac
 
 export function workspaceNav(ctx, course, active) {
   const tabs = [
-    ["settings", "edit-course", "课程设置", "layers", {section:"settings"}],
     ["students", "class-students", "班级学生", "user", {}],
     ["content", "edit-course", "章节与资料", "book", {section:"content"}],
     ["questions", "edit-course", "课程题库", "target", {section:"questions"}],
@@ -15,7 +14,12 @@ export function workspaceNav(ctx, course, active) {
     ["gradebook", "gradebook", "成绩册", "chart", {}],
     ["announcements", "announcements", "课程公告", "bell", {}],
   ];
-  return `<div class="teaching-context"><a href="${esc(ctx.href("teaching"))}" class="all-courses-link">${icon("book")}全部课程</a><span class="context-divider">/</span><b>${esc(course.title)}</b>${course.teaching_class ? `<span class="context-class">${esc(course.teaching_class)}</span>` : ""}<span class="tag ${course.status === "published" ? "published" : "neutral"}">${course.status === "published" ? "已发布" : course.status === "archived" ? "已归档" : "课程草稿"}</span></div><nav class="teaching-tabs" aria-label="课程管理栏目">${tabs.map(([key, view, label, graphic, extra]) => `<a href="${esc(ctx.href(view, {course:course.id, ...extra}))}" class="${active === key ? "active" : ""}" ${active === key ? 'aria-current="page"' : ""} data-workspace-tab="${key}">${icon(graphic)}${label}</a>`).join("")}</nav>`;
+  const settings = ctx.href("edit-course", {course:course.id, section:"settings"});
+  return `<div class="teaching-context"><a href="${esc(ctx.href("teaching"))}" class="all-courses-link">${icon("book")}全部课程</a><span class="context-divider">/</span><b>${esc(course.title)}</b>${course.teaching_class ? `<span class="context-class">${esc(course.teaching_class)}</span>` : ""}<span class="tag ${course.status === "published" ? "published" : "neutral"}">${course.status === "published" ? "已发布" : course.status === "archived" ? "已归档" : "课程草稿"}</span>
+    <div class="teaching-context-tools">
+      ${ctx.link("course", "学生视角预览", "secondary small", {course:course.id, preview:"1"})}
+      <a class="ghost workspace-settings" href="${esc(settings)}" title="课程设置" aria-label="课程设置" ${active === "settings" ? 'aria-current="page"' : ""} data-workspace-tab="settings">${icon("settings")}</a>
+    </div></div><nav class="teaching-tabs" aria-label="课程管理栏目">${tabs.map(([key, view, label, graphic, extra]) => `<a href="${esc(ctx.href(view, {course:course.id, ...extra}))}" class="${active === key ? "active" : ""}" ${active === key ? 'aria-current="page"' : ""} data-workspace-tab="${key}">${icon(graphic)}${label}</a>`).join("")}</nav>`;
 }
 
 export async function teachingCourse(ctx) {

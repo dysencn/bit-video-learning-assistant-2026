@@ -105,6 +105,50 @@ class EnrollmentHTTPTests(unittest.TestCase):
         self.members(course["id"], [S1])
         self.assertEqual(self.request(f"/api/courses/{course['id']}", account=S1)["id"], course["id"])
 
+    def test_progress_compares_owned_classes_using_their_current_rosters(self):
+        first = self.classroom(members=[S1])
+        second = self.classroom("02班", members=[S2], code="enroll101")
+        self.classroom("其他教师", teacher=T2)
+        self.classroom("同名但不同课程代码", code="OTHER101")
+        course_id = first["id"]
+        path = f"/api/courses/{course_id}/class-progress"
+        self.error(403, path, account=S1)
+        self.error(404, path, account=T2)
+
+        self.request(f"/api/courses/{course_id}/chapters", {"title": "只读章节"})
+        assignment = self.paper(first)
+        now = datetime.now(timezone.utc)
+        self.request(f"/api/courses/{course_id}/assignments", {
+            "title": "尚未开放", "status": "published",
+            "open_at": (now + timedelta(days=2)).isoformat(), "due_at": (now + timedelta(days=3)).isoformat(),
+            "questions": [{"text": "下一项作业", "options": ["A", "B"], "answer": 0}],
+        })
+        chapter = first["chapters"][0]["id"]
+        for selected in (0, 1):
+            self.request(f"/api/courses/{course_id}/submissions", {
+                "chapter_id": chapter, "answers": {first["questions"][0]["id"]: selected},
+            }, S1)
+            self.request(f"/api/courses/{course_id}/submissions", {
+                "assignment_id": assignment["id"], "answers": {assignment["questions"][0]["id"]: selected},
+            }, S1)
+
+        result = self.request(path)
+        self.assertEqual(result["course_code"], "ENROLL101")
+        classes = {item["course_id"]: item for item in result["classes"]}
+        self.assertEqual(set(classes), {first["id"], second["id"]})
+        complete = {"value": 100, "numerator": 1, "denominator": 1}
+        self.assertEqual(classes[course_id]["practice"], complete)
+        self.assertEqual(classes[course_id]["assignments"], complete)
+        self.assertEqual([row["id"] for row in classes[course_id]["chapters"]], [chapter])
+        self.assertEqual(classes[second["id"]]["practice"], {"value": 0, "numerator": 0, "denominator": 1})
+        self.assertIsNone(classes[second["id"]]["assignments"]["value"])
+
+        self.members(course_id, ["student-demo-8"])
+        updated = next(item for item in self.request(path)["classes"] if item["course_id"] == course_id)
+        self.assertEqual(updated["student_count"], 1)
+        self.assertEqual(updated["practice"], {"value": 0, "numerator": 0, "denominator": 1})
+        self.assertEqual(updated["assignments"], {"value": 0, "numerator": 0, "denominator": 1})
+
     def test_roster_owner_only_and_rejects_unknown_cross_major_and_repeated_ids(self):
         course = self.classroom(members=[S1]); path = f"/api/courses/{course['id']}/enrollments"
         self.error(404, path, account=T2); self.error(403, path, account=S1)

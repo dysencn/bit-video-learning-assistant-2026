@@ -32,7 +32,7 @@ from .media import PROFILES
 from .demo_catalog import demo_courses, upgrade_catalog, upgrade_programming_samples, seed_activity, upgrade_practice_solutions
 from .teaching_catalog import upgrade_teaching_samples
 from .demo_assignments import upgrade_assignment_titles
-from .demo_examples import upgrade_demo_examples
+from .demo_examples import seed_demo_teaching_weeks, upgrade_demo_examples
 from .assignment_questions import (answers_visible, record_answers_visible, upgrade_independent_assignments, validate_questions)
 from .learning_metrics import (READING_THRESHOLD, build_profiles, class_progress, course_resource_counts,
                                scoped_reading_progress, teaching_week_view,
@@ -1650,8 +1650,10 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
                 shutil.copy2(store.path, backup)
             if upgrade_enrollments(store.data, app.state.accounts.students()):
                 store.save()
-        if history_enabled and upgrade_demo_examples(store.data, app.state.accounts.users, record_event):
-            store.save()
+        if history_enabled:
+            examples_changed = upgrade_demo_examples(store.data, app.state.accounts.users, record_event)
+            if seed_demo_teaching_weeks(store.data, _teaching_week()) or examples_changed:
+                store.save()
         yield
         app.state.programming.close()
         app.state.code_analyses.close()

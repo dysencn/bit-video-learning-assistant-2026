@@ -173,7 +173,9 @@ class EnrollmentHTTPTests(unittest.TestCase):
         self.assertIsNone(before["cumulative"]["value"])
         self.request(f"/api/courses/{cid}/teaching-weeks/2026-11-25", {"chapter_ids": [first["id"]]}, T1, "PUT")
         self.request(own_week, selection, T1, "PUT")
-        self.request(f"/api/courses/{peer['id']}/teaching-weeks/{week}", {"chapter_ids": []}, T2, "PUT")
+        peer_week = f"/api/courses/{peer['id']}/teaching-weeks/{week}"
+        self.request(peer_week, {"chapter_ids": []}, T2, "PUT")
+        self.error(404, peer_week, {"chapter_ids": [peer["chapters"][0]["id"]]}, T1, "PUT")
         self.request(f"/api/courses/{cid}/resources", {"name": "教学文档", "kind": "文档"})
         with patch.object(self.app.state.jobs, "get", return_value={"owner_id": T1, "status": "completed"}):
             self.request(f"/api/courses/{cid}/resources", {"name": "课堂课件", "kind": "课件", "job_id": "test-job"})

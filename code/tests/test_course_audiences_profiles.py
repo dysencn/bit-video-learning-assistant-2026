@@ -1,6 +1,6 @@
 """Course audiences, private profiles, demo migration and review integration over real HTTP."""
 from copy import deepcopy
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from http.cookiejar import CookieJar
 import json
 from pathlib import Path
@@ -18,9 +18,10 @@ from demo.accounts import AccountStore
 from enrollment_fixtures import enroll_matching_students
 from demo.app import create_app, LearningStore, _assignment_state, record_event
 from demo.demo_catalog import seed_activity
-from demo.demo_examples import upgrade_demo_examples
+from demo.demo_examples import seed_demo_teaching_weeks, upgrade_demo_examples
 from demo.enrollments import upgrade_enrollments
 from demo.knowledge_graph import student_mastery
+from demo.learning_metrics import teaching_week_view
 
 
 class AudienceProfileHTTPTests(unittest.TestCase):
@@ -315,6 +316,26 @@ class AudienceProfileHTTPTests(unittest.TestCase):
 
 
 class DemoMigrationTests(unittest.TestCase):
+    def test_teaching_examples_fill_empty_demo_classes_and_preserve_existing_weeks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            store = LearningStore(Path(folder) / "learning-platform.json")
+            week = date(2026, 11, 30)
+            manual_history = {"2026-11-23": []}
+            store.data["teaching_weeks"] = {"course-deep-learning": deepcopy(manual_history)}
+            store.course("course-web-foundations")["demo"] = False
+            self.assertTrue(seed_demo_teaching_weeks(store.data, week))
+            weeks = store.data["teaching_weeks"]
+            self.assertEqual(weeks["course-deep-learning"], manual_history)
+            self.assertNotIn("course-web-foundations", weeks)
+            for course_id, taught in [("course-demo", 3), ("course-python-02", 2), ("course-python-cs", 1)]:
+                self.assertEqual(set(weeks[course_id]), {"2026-11-16", "2026-11-23", "2026-11-30"})
+                view = teaching_week_view(store.course(course_id), weeks[course_id], week.isoformat())
+                self.assertTrue(view["chapter_titles"])
+                self.assertEqual(view["cumulative"]["numerator"], taught)
+            snapshot = deepcopy(store.data)
+            self.assertFalse(seed_demo_teaching_weeks(store.data, week + timedelta(weeks=1)))
+            self.assertEqual(store.data, snapshot)
+
     def test_demo_examples_refresh_overdue_samples_and_preserve_teacher_edits(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

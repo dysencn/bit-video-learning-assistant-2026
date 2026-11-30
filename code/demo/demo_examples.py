@@ -8,6 +8,37 @@ from .learning_metrics import READING_THRESHOLD
 from .teaching_catalog import teaching_samples
 
 
+def seed_demo_teaching_weeks(data, current_week):
+    """Populate three weeks for built-in classes whose teaching history is empty."""
+    schedules = {
+        "course-demo": ((0,), (1,), (2,)),
+        "course-python-02": ((0,), (), (0, 1)),
+        "course-python-cs": ((), (0,), (0,)),
+        "course-web-foundations": ((), (0,), (1,)),
+        "course-deep-learning": ((0,), (1,), (2,)),
+        "course-deep-learning-02": ((), (0,), (1,)),
+    }
+    existing = data.get("teaching_weeks", {})
+    examples = {}
+    for course in data["courses"]:
+        course_id = course["id"]
+        schedule = schedules.get(course_id)
+        if not schedule or not course.get("demo") or course.get("status") != "published" or course_id in existing:
+            continue
+        chapters = course.get("chapters", [])
+        examples[course_id] = {
+            (current_week - timedelta(weeks=weeks_ago)).isoformat(): [
+                {"id": chapter["id"], "title": chapter["title"]}
+                for index, chapter in enumerate(chapters) if index in chapter_indices
+            ]
+            for weeks_ago, chapter_indices in enumerate(reversed(schedule))
+        }
+    if not examples:
+        return False
+    data["teaching_weeks"] = {**existing, **examples}
+    return True
+
+
 def _seed_graph(course, sample):
     if "knowledge_graph" in course:
         return

@@ -20,7 +20,7 @@ function metrics(ctx, teacher, courses, overview, assignments, due) {
       [overview.student_count,"班级学生","user","records"],
       [overview.submission_count,"课程作答","check","#workbench-activity"],
       [number(overview.average_score),"平均成绩","chart","records"]]
-    : [[courses.length,"我的教学班","book","#workbench-classes"],
+    : [[courses.length,"我的课程","book","#workbench-classes"],
       [assignments.length,"待完成作业","check","#workbench-assignments"],
       [due,"今日待复习","review","review-center",{tab:"today"}],
       [number(overview.average_score),"平均成绩","chart","learning-center"]];
@@ -40,7 +40,7 @@ function coursePanel(ctx, courses, entries, teacher, resume) {
     const submissions = entries.get(course.id) || [];
     const chapterIds = new Set(submissions.flatMap(record => [record.chapter_id, ...(record.details || []).map(detail => detail.chapter_id)]));
     const completed = course.chapters.filter(chapter => chapterIds.has(chapter.id)).length;
-    const details = [course.teaching_class, teacher ? course.term : course.teacher].filter(Boolean).join(" · ");
+    const details = teacher ? [course.teaching_class, course.term].filter(Boolean).join(" · ") : course.teacher;
     const progress = teacher
       ? `<span class="tag ${course.status === "published" ? "published" : "neutral"}">${status[course.status] || "草稿"}</span>`
       : `<span class="workbench-course-progress">已练习 ${completed} / ${course.chapters.length} 章
@@ -54,10 +54,10 @@ function coursePanel(ctx, courses, entries, teacher, resume) {
   const count = 4;
   const more = rows.length - count;
   return `<section class="workbench-panel workbench-classes" id="workbench-classes" aria-labelledby="workbench-classes-title">
-    <div class="workbench-panel-head"><h2 id="workbench-classes-title">我的教学班</h2>
+    <div class="workbench-panel-head"><h2 id="workbench-classes-title">${teacher ? "我的教学班" : "我的课程"}</h2>
     ${teacher ? ctx.link("teaching", "课程管理", "text-link") : ""}</div>
-    ${rows.length ? `<ul class="workbench-list">${rows.slice(0,count).join("")}</ul>` : `<p class="workbench-empty">${teacher ? "暂无教学班。" : "尚未加入教学班，请联系任课教师。"}</p>`}
-    ${more > 0 ? `<details class="workbench-disclosure" data-workbench-details="classes"><summary>其余教学班 <span>${more}</span></summary>
+    ${rows.length ? `<ul class="workbench-list">${rows.slice(0,count).join("")}</ul>` : `<p class="workbench-empty">${teacher ? "暂无教学班。" : "暂无可学习的课程，请联系任课教师。"}</p>`}
+    ${more > 0 ? `<details class="workbench-disclosure" data-workbench-details="classes"><summary>${teacher ? "其余教学班" : "其余课程"} <span>${more}</span></summary>
     <ul class="workbench-list">${rows.slice(count).join("")}</ul></details>` : ""}</section>`;
 }
 

@@ -53,7 +53,7 @@ export async function reviewCenter(ctx, initialTab, initialFilters) {
   const now = Date.now(), nowKey = dayKey(now);
   const unresolved = items.filter(item => item.status !== "mastered");
   const mastered = items.filter(item => item.status === "mastered");
-  const names = new Map(courses.map(course => [course.id, courseLabel(course)]));
+  const names = new Map(courses.map(course => [course.id, course.title]));
   items.forEach(item => { if (!names.has(item.course_id)) names.set(item.course_id, item.course_name || "历史课程"); });
   if (reviewState.course !== "all" && !names.has(reviewState.course)) { reviewState.course = "all"; reviewState.chapter = "all"; }
   const scoped = items.filter(item => reviewState.course === "all" || item.course_id === reviewState.course);

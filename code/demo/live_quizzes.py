@@ -111,6 +111,7 @@ class LiveQuizManager:
             if busy:
                 raise LiveQuizError("本课程已有一场进行中的抢答，请先结束后再发起", 409)
             quiz = {"id": "live-" + uuid.uuid4().hex[:10], "course_id": course["id"],
+                    "course_name": course["title"],
                     "course_title": course["title"] + (" · " + course["teaching_class"] if course.get("teaching_class") else ""),
                     "teacher_id": teacher["id"], "teacher": teacher["name"],
                     "question": question, "status": "waiting", "created_at": _now().isoformat(),
@@ -238,7 +239,8 @@ class LiveQuizManager:
         for item in answers:
             if 0 <= item["selected"] < len(votes):
                 votes[item["selected"]] += 1
-        payload = {"id": quiz["id"], "course_id": quiz["course_id"], "course_title": quiz["course_title"],
+        payload = {"id": quiz["id"], "course_id": quiz["course_id"],
+                   "course_title": quiz["course_title"] if include_results else quiz["course_name"],
                    "teacher": quiz["teacher"], "status": quiz["status"],
                    "duration_seconds": quiz["duration_seconds"], "created_at": quiz["created_at"],
                    "started_at": quiz["started_at"], "closes_at": quiz["closes_at"], "closed_at": quiz["closed_at"],

@@ -5,7 +5,7 @@ import { esc, icon, assignmentSubmissionText } from "/static/ui.js";
 import { analyticsPage, reviewCenter } from "/static/learning-pages.js";
 import { assignmentsPage, assignmentDetailPage, gradebookPage, studentDetailPage,
          announcementsPage } from "/static/course-pages.js";
-import {teachingCoursesPage, courseLabel} from "/static/teaching-courses.js";
+import {teachingCoursesPage} from "/static/teaching-courses.js";
 import {classStudentsPage} from "/static/class-students.js";
 import {renderWorkbench} from "/static/workbench.js";
 import {learningFilePage} from "/static/learning-file.js";
@@ -86,7 +86,7 @@ function nav() {
   return `<header class="nav"><a class="brand" href="${esc(user ? href("dashboard") : "/")}"><span class="brand-mark">${icon("layers")}</span><span>知学</span></a>
     ${user ? `<nav class="nav-links" aria-label="主导航">${item("dashboard", "工作台", "home")}${item("video", "视频学习", "video")}${item("live-quiz", "课堂抢答", "target")}${user.role === "teacher" ? item("teaching", "课程与作业", "book") + item("records", "学情总览", "chart") : item("assignments", "作业", "book") + item("review-center", "错题与复习", "review") + item("learning-center", "学生画像", "chart")}${item("account", "账号", "user")}</nav>` : ""}
     <div class="nav-account">${themeToggle}${user ? `<a class="nav-bell" href="${esc(href("announcements"))}" target="_blank" rel="noopener" aria-label="公告">${icon("bell")}${unreadAnnouncements ? `<span class="nav-badge">${unreadAnnouncements > 99 ? "99+" : unreadAnnouncements}</span>` : ""}</a>
-    <span class="avatar small">${esc(user.name.slice(0,1))}</span><span class="identity">${esc(user.name)}<small>${user.role === "teacher" ? "教师" : esc(majorName(user.major_id))}</small></span><button class="ghost" id="logout">退出</button>` : ""}</div>
+    <span class="avatar small">${esc(user.name.slice(0,1))}</span><span class="identity">${esc(user.name)}${user.role === "teacher" ? "<small>教师</small>" : ""}</span><button class="ghost" id="logout">退出</button>` : ""}</div>
     </header><div class="notice" role="status" hidden></div>`;
 }
 function layout(content, title) {
@@ -108,7 +108,9 @@ function recordList(items, teacher = false) {
   return `<div class="record-list">${items.map(r => {
     const pending = Boolean(r.pending_release);
     const score = pending ? '<span class="tag attention">待发布成绩</span>' : `<strong class="score">${r.score} 分</strong>`;
-    return `<div class="record-row"><div><b>${teacher ? esc(r.student) + " · " : ""}${esc(r.course_name || r.course_id)}${r.teaching_class && !(r.course_name || "").includes(r.teaching_class) ? ` · ${esc(r.teaching_class)}` : ""}</b><small>${r.demo ? "演示记录 · " : ""}${date(r.submitted_at)} · ${r.type === "ai_quiz" ? "AI 自测 · " : r.assignment_id ? "作业提交 · " : "自主练习 · "}${pending ? "成绩待教师发布" : r.answers_locked ? "答案待解锁" : r.type === "python" ? `Python 编程 · 用例通过 ${r.passed_cases}/${r.total_cases}` : `答对 ${r.correct_count}/${r.total} 题`}${r.assignment_title ? ` · 作业：${esc(r.assignment_title)}` : r.chapter_title ? ` · ${esc(r.chapter_title)}` : ""}${r.late ? " · 迟交" : ""}</small>${r.type === "python" ? programmingRecord(r) : ""}</div><div class="record-actions">${score}${!teacher && r.assignment_id ? link("assignment", "查看作业", "ghost", {assignment:r.assignment_id}) : ""}${pending || (!teacher && r.answers_locked) ? "" : analysisLink(link, r.id, r.course_id, r.assignment_id ? "assignment" : "self_practice")}</div></div>`;
+    const courseName = r.course_name || r.course_id;
+    const className = teacher && r.teaching_class && !courseName.includes(r.teaching_class) ? ` · ${esc(r.teaching_class)}` : "";
+    return `<div class="record-row"><div><b>${teacher ? esc(r.student) + " · " : ""}${esc(courseName)}${className}</b><small>${r.demo ? "演示记录 · " : ""}${date(r.submitted_at)} · ${r.type === "ai_quiz" ? "AI 自测 · " : r.assignment_id ? "作业提交 · " : "自主练习 · "}${pending ? "成绩待教师发布" : r.answers_locked ? "答案待解锁" : r.type === "python" ? `Python 编程 · 用例通过 ${r.passed_cases}/${r.total_cases}` : `答对 ${r.correct_count}/${r.total} 题`}${r.assignment_title ? ` · 作业：${esc(r.assignment_title)}` : r.chapter_title ? ` · ${esc(r.chapter_title)}` : ""}${r.late ? " · 迟交" : ""}</small>${r.type === "python" ? programmingRecord(r) : ""}</div><div class="record-actions">${score}${!teacher && r.assignment_id ? link("assignment", "查看作业", "ghost", {assignment:r.assignment_id}) : ""}${pending || (!teacher && r.answers_locked) ? "" : analysisLink(link, r.id, r.course_id, r.assignment_id ? "assignment" : "self_practice")}</div></div>`;
   }).join("")}</div>`;
 }
 function bindForm(selector, action) {
@@ -317,7 +319,7 @@ async function learningPage() {
   const course = await api(preview ? `/api/courses/${courseId}/preview` : `/api/courses/${courseId}`);
   const pointId = preview ? null : params.get("point");
   const point = pointId ? course.knowledge_points.find(item => item.id === pointId) : null;
-  if (pointId && !point) throw new Error("本教学班没有该知识点");
+  if (pointId && !point) throw new Error("本课程没有该知识点");
   const assignments = user.role === "student" && !point ? await api("/api/assignments").catch(() => []) : [];
   const chapters = course.chapters || [];
   const chapterBlocks = point ? "" : chapters.map(ch => {
@@ -325,7 +327,7 @@ async function learningPage() {
     const questions = course.questions.filter(q => q.chapter_id === ch.id);
     const programming = (course.programming_questions || []).filter(q => q.chapter_id === ch.id);
     const chapterAssignments = assignments.filter(item => item.course_id === course.id && item.chapter_id === ch.id);
-    const assignmentBlock = chapterAssignments.length ? `<div class="chapter-assignments">${chapterAssignments.map(item => `<article class="assignment-card compact"><div class="assignment-card-head"><span class="tag ${assignmentStateClass(assignmentDisplayState(item))}">${assignmentStateLabel(assignmentDisplayState(item))}</span><small>${esc(item.course_name)}</small></div><div class="assignment-card-body"><b>${esc(item.title)}</b><p class="muted">${item.due_at ? `截止 ${date(item.due_at)}` : "未设置截止时间"} · ${assignmentSubmissionText(item)}${item.pending_release ? " · 待发布成绩" : ""}</p></div><div class="actions">${item.can_start ? link("assignment", "开始作业", "primary", {assignment:item.id}) : link("assignment", "查看作业", "secondary", {assignment:item.id})}</div></article>`).join("")}</div>` : "";
+    const assignmentBlock = chapterAssignments.length ? `<div class="chapter-assignments">${chapterAssignments.map(item => `<article class="assignment-card compact"><div class="assignment-card-head"><span class="tag ${assignmentStateClass(assignmentDisplayState(item))}">${assignmentStateLabel(assignmentDisplayState(item))}</span></div><div class="assignment-card-body"><b>${esc(item.title)}</b><p class="muted">${item.due_at ? `截止 ${date(item.due_at)}` : "未设置截止时间"} · ${assignmentSubmissionText(item)}${item.pending_release ? " · 待发布成绩" : ""}</p></div><div class="actions">${item.can_start ? link("assignment", "开始作业", "primary", {assignment:item.id}) : link("assignment", "查看作业", "secondary", {assignment:item.id})}</div></article>`).join("")}</div>` : "";
     const questionBlock = coursePractice(questions, {chapterId:ch.id, preview});
     return `<section class="chapter" id="chapter-${esc(ch.id)}"><div class="section-title"><h2>${esc(ch.title)}</h2><span class="tag">${questions.length} 道单选 · ${programming.length} 道编程</span></div>
       ${assignmentBlock}
@@ -338,11 +340,11 @@ async function learningPage() {
   if (point) {
     const title = `${point.name} · 专项练习`;
     layout(`<div class="page-heading"><div><h1>${esc(title)}</h1>
-      <p class="muted">${esc(courseLabel(course))}</p></div>
+      <p class="muted">${esc(course.title)}</p></div>
       ${link("knowledge-graph", "返回知识图谱", "secondary", {course:course.id, point:point.id})}</div>
       <section class="learning-panel">${coursePractice(course.questions.filter(q => q.knowledge_point_id === point.id), {pointId:point.id})}</section>`, title);
   } else {
-    layout(`<div class="learning-panel">${preview ? '<div class="preview-banner">学生视角预览 · 不可提交</div>' : ""}<h1>${esc(course.title)}</h1>${course.teaching_class ? `<p class="dashboard-class-label">${esc([course.teaching_class, course.term].filter(Boolean).join(" · "))}</p>` : ""}<p class="muted course-teacher">${esc(course.teacher)} · ${course.chapters.length} 个章节</p>${course.description ? `<p class="course-description">${esc(course.description)}</p>` : ""}${preview ? "" : `<div class="actions">${link("knowledge-graph", `${icon("target")}知识图谱`, "secondary", {course:course.id})}</div>`}${chapterBlocks}<div class="actions">${preview ? link("edit-course", "返回课程编辑", "primary", {course:course.id}) : link("learning-center", "查看学生画像")}</div></div>`, `${course.title}${preview ? " · 预览" : ""}`);
+    layout(`<div class="learning-panel">${preview ? '<div class="preview-banner">学生视角预览 · 不可提交</div>' : ""}<h1>${esc(course.title)}</h1><p class="muted course-teacher">${esc([course.teacher, course.term, `${course.chapters.length} 个章节`].filter(Boolean).join(" · "))}</p>${course.description ? `<p class="course-description">${esc(course.description)}</p>` : ""}${preview ? "" : `<div class="actions">${link("knowledge-graph", `${icon("target")}知识图谱`, "secondary", {course:course.id})}</div>`}${chapterBlocks}<div class="actions">${preview ? link("edit-course", "返回课程编辑", "primary", {course:course.id}) : link("learning-center", "查看学生画像")}</div></div>`, `${course.title}${preview ? " · 预览" : ""}`);
   }
   const resource = params.get("resource");
   const chapter = params.get("chapter");
@@ -645,7 +647,25 @@ async function reviewPage() {
 }
 
 async function accountPage() {
-  layout(`<div class="form-card"><h1>账号管理</h1><p>${esc(user.name)} · ${roleName(user.role)}</p><p class="muted">账号：${esc(user.username)}</p><form id="password-form"><label>原密码<input type="password" name="old_password" autocomplete="current-password" required></label><label>新密码<input type="password" name="new_password" minlength="6" maxlength="128" autocomplete="new-password" required></label><label>确认新密码<input type="password" name="confirm" minlength="6" maxlength="128" autocomplete="new-password" required></label><div class="actions"><button class="primary" type="submit">保存新密码</button></div></form></div>`, "账号管理");
+  let studentInfo = "";
+  if (user.role === "student") {
+    const courses = await api("/api/courses").catch(() => []);
+    const byClass = new Map();
+    for (const {teaching_class, title} of courses) {
+      if (!teaching_class) continue;
+      if (!byClass.has(teaching_class)) byClass.set(teaching_class, new Set());
+      byClass.get(teaching_class).add(title);
+    }
+    studentInfo = `<p class="muted">专业　${esc(majorName(user.major_id))}</p>`;
+    const classes = [...byClass];
+    if (classes.length === 1) {
+      studentInfo += `<p class="muted">班级　${esc(classes[0][0])}</p>`;
+    } else if (classes.length > 1) {
+      studentInfo += `<details class="section-disclosure"><summary>课程班级</summary>
+        ${classes.map(([name, titles]) => `<p><b>${esc(name)}</b> · ${esc([...titles].join("、"))}</p>`).join("")}</details>`;
+    }
+  }
+  layout(`<div class="form-card"><h1>账号管理</h1><p>${esc(user.name)} · ${roleName(user.role)}</p><p class="muted">账号：${esc(user.username)}</p>${studentInfo}<form id="password-form"><label>原密码<input type="password" name="old_password" autocomplete="current-password" required></label><label>新密码<input type="password" name="new_password" minlength="6" maxlength="128" autocomplete="new-password" required></label><label>确认新密码<input type="password" name="confirm" minlength="6" maxlength="128" autocomplete="new-password" required></label><div class="actions"><button class="primary" type="submit">保存新密码</button></div></form></div>`, "账号管理");
   bindForm("#password-form", async (data, form) => {
     if (data.new_password !== data.confirm) throw new Error("两次输入的新密码不一致");
     await post("/api/auth/password", data); form.reset(); tell("密码已保存，下次请使用新密码登录");

@@ -686,7 +686,7 @@ def parse_plan_text(text, courses, moment=None):
 
     course_ids = plan_course_matches(raw, courses)
     if not course_ids:
-        notes.append("没匹配到具体课程，按你已加入的教学班全部课程计算")
+        notes.append("未匹配到具体课程，按全部可学课程计算")
 
     return {"text": raw, "weeks": int(weeks), "weekly_minutes": int(weekly),
             "allowed_days": int(allowed), "allowed_weekdays": weekdays, "intensity": intensity,
@@ -2888,7 +2888,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
                       if key in q and (unlocked or key not in {"answer", "explanation"})} for q in _assignment_questions(course, assignment)]
         public = {key: deepcopy(value) for key, value in assignment.items() if key not in {"questions", "question_ids"}}
         return {**public, "questions": questions,
-                "course_name": course["title"] + (" · " + course["teaching_class"] if course.get("teaching_class") else ""),
+                "course_name": course["title"],
                 "chapter_title": next((chapter["title"] for chapter in course["chapters"] if chapter["id"] == assignment.get("chapter_id")), "作业"),
                 "state": state, "attempts": len(records), "remaining_attempts": max(0, max_attempts-len(records)),
                 "completed": unlocked, "answers_locked": not unlocked,
@@ -4040,9 +4040,9 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
     def student_wrong_records(request, user):
         """当前学生的可见错题；作业答案未解锁时，列表与导出均不返回。"""
         store = request.app.state.learning
-        names = {course["id"]: course["title"] + (" · " + course["teaching_class"] if course.get("teaching_class") else "") for course in store.data["courses"]}
+        names = {course["id"]: course["title"] for course in store.data["courses"]}
         assignments = {item["id"]: item for item in store.data.get("assignments", [])}
-        return [{**record, "course_name": record.get("course_name") or names.get(record["course_id"], "历史课程")}
+        return [{**record, "course_name": names.get(record["course_id"]) or record.get("course_name") or "历史课程"}
                 for record in store.data.setdefault("wrong_questions", [])
                 if record["student_id"] == user["id"] and record_answers_visible(record, assignments, store.data["submissions"])]
 

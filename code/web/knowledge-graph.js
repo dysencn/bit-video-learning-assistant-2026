@@ -211,7 +211,7 @@ export async function knowledgeGraphPage(ctx, initialPoint) {
     return `<li class="graph-mastery-status" data-mastery="${status}">${label} <b>${count}</b></li>`;
   }).join("");
   layout(`${teacher ? workspaceNav(ctx, course, "knowledge-graph") : ""}
-    <div class="page-heading knowledge-graph-heading"><div><h1>${title}</h1>${teacher ? "" : `<p class="muted">${esc(graph.title)}${graph.teaching_class ? ` · ${esc(graph.teaching_class)}` : ""}</p>`}</div>
+    <div class="page-heading knowledge-graph-heading"><div><h1>${title}</h1>${teacher ? "" : `<p class="muted">${esc(graph.title)}</p>`}</div>
     <div class="actions">${!teacher && graph.nodes.some(node => node.mastery.status !== "mastered") ? planLink(`${icon("target")}生成补弱计划`, "primary") : ""}
     ${teacher ? "" : link("course", "返回课程", "secondary", {course:courseId})}
     <button id="refresh-graph" class="ghost" type="button">${icon("refresh")}刷新</button></div></div>

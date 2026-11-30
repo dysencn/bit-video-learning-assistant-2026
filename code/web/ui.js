@@ -122,8 +122,8 @@ export function radarCard(student, personal = false) {
     <div class="radar-foot">
     ${!personal && student.weak_points?.length ? `<p class="radar-weak">${icon("target")}优先巩固：${esc(student.weak_points.join("、"))}</p>` : ""}
     <details class="metric-help"><summary>九个维度如何计算？</summary>
-      <p>课程参与按当前可学班级计算。练习活跃度以同一统计范围内的最高自主练习次数为基准。练习均分与正确率来自正式自主练习。</p>
+      <p>课程参与按当前可学课程计算。练习活跃度以同一统计范围内的最高自主练习次数为基准。练习均分与正确率来自正式自主练习。</p>
       <p>作业提交率按已交或已到截止时间的作业计算。按时率看首次正式提交，均分取每份作业最近一次正式得分。</p>
-      <p>讲义读到 60% 计入已读。错题复习正确率按有判分结果的复习次数计算。未取得数据的轴显示「暂无」。${personal ? "教师按自己所教的班级统计。" : ""}</p>
+      <p>讲义读到 60% 计入已读。错题复习正确率按有判分结果的复习次数计算。未取得数据的轴显示「暂无」。</p>
     </details></div></div>`;
 }

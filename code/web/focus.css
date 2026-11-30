@@ -125,7 +125,6 @@
 #platform .course-card { border-radius:18px; border-color:var(--focus-line); box-shadow:0 5px 20px var(--shadow) }
 #platform .course-content h3 { font-size:22px }
 #platform .course-content>p { font-size:14px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
-#platform .dashboard-class-label { font-size:15px; font-weight:650; color:var(--accent) }
 #platform .course-content .meta,#platform .course-progress-label { font-size:13px }
 #platform .course-content .course-link { display:flex; justify-content:center; gap:8px; min-height:46px; padding:11px 16px; margin-top:18px; border-radius:10px; color:var(--on-accent); background:var(--accent-fill); font-size:16px; font-weight:650; text-decoration:none }
 #platform .course-content .course-link:hover { background:var(--accent-hover) }

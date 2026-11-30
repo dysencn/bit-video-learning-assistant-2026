@@ -195,7 +195,7 @@ export function bindLearningPlan({api, root, tell}, plan, graphTarget) {
     location.reload();
   };
   const renderPreview = ({parsed, workload, verdict, courses}, adjusted = false) => {
-    const names = (courses || []).map(item => [item.title, item.teaching_class].filter(Boolean).join(" · ")).join("、");
+    const names = [...new Set((courses || []).map(item => item.title))].join("、");
     const kinds = Object.entries(workload.by_kind || {}).filter(([, minutes]) => minutes)
       .map(([kind, minutes]) => `${taskKinds[kind]?.[0] || kind} ${minutes} 分钟`).join(" · ");
     const canSave = !parsed.graph || workload.points.length > 0;

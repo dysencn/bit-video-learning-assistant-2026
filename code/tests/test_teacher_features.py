@@ -345,6 +345,39 @@ class TeacherFeatureTests(unittest.TestCase):
         self.assertEqual(reminder["audience"], "non_submitters")
         self.assertGreater(reminder["recipient_count"], 0)
 
+    def test_reminder_uses_only_the_selected_assignment_and_checks_preview(self):
+        cid, question = self.course()
+        base = f"/api/courses/{cid}"
+        self.request(f"{base}/enrollments", {"student_ids": [STUDENT, SOFT_STUDENT]}, method="PUT")
+        chapter_id = question["chapter_id"]
+        paper = {"questions": [self.paper_question(chapter_id)], "title": "作业 A",
+                 "chapter_id": chapter_id, "open_at": _iso(timedelta(days=-1)),
+                 "due_at": _iso(timedelta(days=1)), "status": "published"}
+        assignment_a = self.request(f"{base}/assignments", paper)
+        assignment_b = self.request(f"{base}/assignments", {**paper, "title": "作业 B"})
+
+        def submit(assignment, account):
+            attempt = self.request(f"/api/assignments/{assignment['id']}/start", {}, account=account)
+            self.request(f"{base}/submissions", {"assignment_id": assignment["id"], "attempt_id": attempt["id"],
+                                                 "answers": {assignment["questions"][0]["id"]: 0}}, account=account)
+
+        submit(assignment_a, STUDENT)
+        self.request(f"{base}/submissions", {"answers": {question["id"]: 0}}, account=STUDENT)
+        endpoint = f"{base}/assignments/{assignment_b['id']}/remind"
+        self.error(endpoint, account=OTHER_TEACHER, status=404)
+        preview = self.request(endpoint)
+        self.assertEqual({student["id"] for student in preview["recipients"]}, {STUDENT, SOFT_STUDENT})
+        submit(assignment_b, SOFT_STUDENT)
+        self.error(endpoint, {"expected_recipient_ids": [STUDENT, SOFT_STUDENT]}, status=409)
+        self.assertEqual([student["id"] for student in self.request(endpoint)["recipients"]], [STUDENT])
+        notice = self.request(endpoint, {"expected_recipient_ids": [STUDENT]})
+        self.assertEqual((notice["assignment_id"], notice["recipient_count"]), (assignment_b["id"], 1))
+        self.assertIn(notice["id"], {item["id"] for item in self.request("/api/announcements", account=STUDENT)["items"]})
+        self.assertNotIn(notice["id"], {item["id"] for item in self.request("/api/announcements", account=SOFT_STUDENT)["items"]})
+        submit(assignment_b, STUDENT)
+        self.assertEqual(self.request(endpoint)["recipients"], [])
+        self.error(endpoint, {}, status=400)
+
     # ------------------------------------------------------------------ gradebook
     def test_practice_records_do_not_count_as_assignment_attempts(self):
         cid,question=self.course()
@@ -456,6 +489,73 @@ class TeacherFeatureTests(unittest.TestCase):
         self.assertGreater(at_risk["recipient_count"], 0)
         self.error(f"/api/courses/{cid}/announcements", {
             "title": "无效受众", "body": "x", "audience": "bad"}, status=400)
+
+    def test_targeted_knowledge_review_preserves_questions_and_tracks_only_recipient_work(self):
+        cid, initial = self.course()
+        base = f"/api/courses/{cid}"
+        self.request(f"{base}/enrollments", {"student_ids": [STUDENT, SOFT_STUDENT]}, method="PUT")
+        original = {"text": "循环会执行几次？", "options": ["3 次", "4 次"], "answer": 0,
+                    "explanation": "计数从 0 开始。", "chapter_id": initial["chapter_id"], "knowledge_point": "循环"}
+        course = self.request(f"{base}/questions", original)
+        question = next(question for question in course["questions"] if question["text"] == original["text"])
+        point_id = question["knowledge_point_id"]
+        resource_id = course["resources"][0]["id"]
+        source = {"resource_id": resource_id, "page": None}
+        self.request(f"{base}/knowledge-graph", {"revision": 0, "prerequisites": [],
+                                                "evidence": [{**source, "knowledge_point_id": point_id}]},
+                     method="PUT")
+        endpoint = f"{base}/knowledge-points/{point_id}/reviews"
+        self.error(endpoint, account=OTHER_TEACHER, status=404)
+        self.error(endpoint, account=STUDENT, status=403)
+        for account, answer in ((STUDENT, 1), (SOFT_STUDENT, 1), (SOFT_STUDENT, 0)):
+            self.request(f"{base}/submissions", {"knowledge_point_id": point_id,
+                                                 "answers": {question["id"]: answer}}, account=account)
+        diagnosis = self.request(endpoint)
+        self.assertEqual((diagnosis["participant_count"], diagnosis["incorrect_count"]), (2, 1))
+        self.assertEqual(diagnosis["distribution"][0]["counts"], [1, 1])
+        lecture = {"audience": "incorrect", "body": "回顾循环终止条件。", "source": source}
+        self.error(endpoint, {**lecture, "source": {**source, "page": 1}}, status=400)
+        store = self.server.config.app.state.learning
+        with patch.object(store, "save", side_effect=OSError("TEST disk full")):
+            self.error(endpoint, lecture, status=507)
+        self.assertEqual(self.request(endpoint)["history"], [])
+        notice = self.request(endpoint, lecture)
+        self.assertEqual(notice["recipient_count"], 1)
+        self.assertEqual(notice["knowledge_review"]["completed_count"], 0)
+        task = f"/api/announcements/{notice['id']}/knowledge-review"
+        self.assertNotIn(notice["id"], {item["id"] for item in self.request("/api/announcements", account=SOFT_STUDENT)["items"]})
+        self.error(task, account=SOFT_STUDENT, status=404)
+        self.error(task, {"answers": {question["id"]: 0}}, account=SOFT_STUDENT, status=404)
+        self.error(task, account=TEACHER, status=403)
+        pending = self.request(task, account=STUDENT)
+        self.assertNotIn("answer", pending["questions"][0])
+        self.assertTrue(pending["source"]["available"])
+        self.assertEqual(pending["source"]["resource_id"], resource_id)
+        self.request(f"{base}/questions/{question['id']}", {**original, "text": "编辑后的题目", "answer": 1},
+                     method="PATCH")
+        self.error(task, {"answers": {}}, account=STUDENT, status=400)
+        with patch.object(store, "save", side_effect=OSError("TEST disk full")):
+            self.error(task, {"answers": {question["id"]: 0}}, account=STUDENT, status=507)
+        self.assertIsNone(self.request(task, account=STUDENT)["result"])
+        result = self.request(task, {"answers": {question["id"]: 0}}, account=STUDENT)
+        self.assertEqual(result["details"][0]["text"], original["text"])
+        self.assertEqual(result["correct_count"], 1)
+        self.assertEqual(self.request(task, {"answers": {question["id"]: 1}}, account=STUDENT), result)
+        self.assertEqual(self.request(task, account=STUDENT)["result"], result)
+        self.request(f"/api/announcements/{notice['id']}/read", {}, account=STUDENT)
+        feedback = self.request(endpoint)["history"][0]
+        self.assertEqual(feedback["read_count"], 1)
+        self.assertEqual({key: feedback["knowledge_review"][key]
+                          for key in ("completed_count", "correct_count", "answer_count")},
+                         {"completed_count": 1, "correct_count": 1, "answer_count": 1})
+        self.assertEqual(len([item for item in self.request("/api/learning-records", account=STUDENT)
+                              if item["course_id"] == cid]), 1)
+        everyone = self.request(endpoint, {**lecture, "audience": "all"})
+        self.assertEqual(everyone["recipient_count"], 2)
+        everyone_task = f"/api/announcements/{everyone['id']}/knowledge-review"
+        self.request(everyone_task, account=SOFT_STUDENT)
+        self.request(f"{base}/enrollments", {"student_ids": [STUDENT]}, method="PUT")
+        self.error(everyone_task, account=SOFT_STUDENT, status=404)
 
 
 if __name__ == "__main__":

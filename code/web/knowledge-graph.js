@@ -1,4 +1,4 @@
-import {esc, icon} from "/static/ui.js";
+import {esc, icon, masteryLabels, progressBar} from "/static/ui.js";
 import {workspaceNav} from "/static/teacher-workspace.js";
 
 const options = (items, placeholder) => `<option value="">${placeholder}</option>${items.map(
@@ -77,7 +77,7 @@ function graphColumns(nodes, edges) {
   return columns;
 }
 
-function sourceLabel(source) {
+export function sourceLabel(source) {
   if (source.page == null) return esc(source.name);
   const time = Math.floor(source.timestamp ?? 0);
   const stamp = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, "0")}`;
@@ -186,7 +186,7 @@ function editor(ctx, graph, course, jobs, reload) {
 }
 
 export async function knowledgeGraphPage(ctx, initialPoint) {
-  const {api, date, fileUrl, href, layout, link, params, root, user, tell} = ctx;
+  const {api, date, fileUrl, layout, link, params, root, user, tell} = ctx;
   const courseId = params.get("course") || "";
   const courseApi = `/api/courses/${encodeURIComponent(courseId)}`;
   const teacher = user.role === "teacher";
@@ -198,22 +198,37 @@ export async function knowledgeGraphPage(ctx, initialPoint) {
   const requested = initialPoint || params.get("point");
   let active = nodes.has(requested) ? requested : graph.nodes[0]?.id;
   const columns = graphColumns(graph.nodes, graph.prerequisites);
+  const planLink = (label, style, point) => link("learning-center", label, style,
+    {tab:"plan", graph_course:courseId, ...(point ? {graph_point:point} : {})});
+  const title = teacher ? "学习顺序" : "知识图谱";
+  const summary = teacher ? "" : Object.entries(masteryLabels).map(([status, label]) => {
+    const count = graph.nodes.filter(node => node.mastery.status === status).length;
+    return `<li class="graph-mastery-status" data-mastery="${status}">${label} <b>${count}</b></li>`;
+  }).join("");
   layout(`${teacher ? workspaceNav(ctx, course, "knowledge-graph") : ""}
-    <div class="page-heading"><div><h1>学习顺序</h1>${teacher ? "" : `<p class="muted">${esc(graph.title)}${graph.teaching_class ? ` · ${esc(graph.teaching_class)}` : ""}</p>`}</div>
-    <div class="actions">${teacher ? "" : link("course", "返回课程", "secondary", {course:courseId})}
+    <div class="page-heading knowledge-graph-heading"><div><h1>${title}</h1>${teacher ? "" : `<p class="muted">${esc(graph.title)}${graph.teaching_class ? ` · ${esc(graph.teaching_class)}` : ""}</p>`}</div>
+    <div class="actions">${!teacher && graph.nodes.some(node => node.mastery.status !== "mastered") ? planLink(`${icon("target")}生成补弱计划`, "primary") : ""}
+    ${teacher ? "" : link("course", "返回课程", "secondary", {course:courseId})}
     <button id="refresh-graph" class="ghost" type="button">${icon("refresh")}刷新</button></div></div>
     ${columns.length ? `<div class="graph-workspace"><section class="editor"><div class="section-title"><h2>知识点</h2><span class="tag neutral">${graph.prerequisites.length ? `${icon("arrow")}先修关系` : "暂无先修关系"}</span></div>
-      <div class="graph-scroll"><div class="graph-surface"><canvas aria-hidden="true"></canvas>
-        ${columns.map(column => `<div class="graph-column">${column.map(node =>
-          `<button type="button" class="graph-point" data-graph-point="${esc(node.id)}" aria-pressed="false">${esc(node.name)}</button>`
-        ).join("")}</div>`).join("")}</div></div></section><section class="editor graph-details" id="graph-point-details" aria-live="polite"></section></div>`
+      ${summary ? `<ul class="graph-mastery-summary" aria-label="掌握情况">${summary}</ul>` : ""}
+      <label class="graph-point-picker">定位知识点<select id="graph-point-picker">${graph.nodes.map(node =>
+        `<option value="${esc(node.id)}">${esc(node.name)}</option>`).join("")}</select></label>
+      <div class="graph-scroll" tabindex="0" aria-label="知识点关系图"><div class="graph-surface"><canvas aria-hidden="true"></canvas>
+        ${columns.map(column => `<div class="graph-column">${column.map(node => {
+          const mastery = node.mastery;
+          return `<button type="button" class="graph-point" data-graph-point="${esc(node.id)}" aria-pressed="false" aria-controls="graph-point-details"><span>${esc(node.name)}</span>
+            ${mastery ? `<small class="graph-mastery-status" data-mastery="${esc(mastery.status)}">${masteryLabels[mastery.status]}${mastery.score == null ? "" : ` · ${mastery.score}%`}</small>` : ""}</button>`;
+        }).join("")}</div>`).join("")}</div></div></section><section class="editor graph-details" id="graph-point-details" aria-live="polite"></section></div>`
       : `<div class="empty-state"><h2>本班暂无知识点</h2>${graph.editable ? link("edit-course", "在课程题库添加知识点", "secondary", {course:courseId, section:"questions"}) : ""}</div>`}
-    ${graph.editable && columns.length ? '<section class="editor" id="graph-editor"></section>' : ""}`, "学习顺序");
+    ${graph.editable && columns.length ? '<section class="editor" id="graph-editor"></section>' : ""}`, title);
   const canvas = root.querySelector(".graph-surface canvas");
   const drawing = canvas ? showGraph(canvas, graph.nodes, graph.prerequisites) : null;
+  const picker = root.querySelector("#graph-point-picker");
   const renderPoint = id => {
     active = id;
     const point = nodes.get(id);
+    picker.value = id;
     for (const button of root.querySelectorAll("[data-graph-point]")) {
       button.setAttribute("aria-pressed", String(button.dataset.graphPoint === id));
     }
@@ -233,23 +248,40 @@ export async function knowledgeGraphPage(ctx, initialPoint) {
     now.setHours(23, 59, 59, 999);
     const reviewLink = !teacher && point.pending_review_count ? link("review-center", "查看错题与复习", "secondary",
       {course:courseId, knowledge_point_id:id, tab:new Date(point.next_review_at) <= now ? "today" : "all"}) : "";
-    const announcement = teacher && course.status === "published"
-      ? link("announcements", "发布知识点讲评", "secondary", {course:courseId, knowledge_point:point.name}) : "";
+    const announcement = teacher && course.status !== "draft"
+      ? link("knowledge-feedback", "讲评与复习反馈", "secondary", {course:courseId, point:id}) : "";
+    const mastery = point.mastery;
+    const practice = mastery?.question_count
+      ? link("course", `${icon("check")}专项练习`, "primary", {course:courseId, point:id}) : "";
+    const statistics = `<dl class="graph-statistics">
+      <div><dt>累计自主练习</dt><dd>${point.answered ? `${point.correct} / ${point.answered} 题答对 · ${point.accuracy}%` : "暂无作答"}</dd></div>
+      <div><dt>复习次数</dt><dd>${point.review_count} 次${point.review_count ? ` · 答对 ${point.review_correct} 次` : ""}</dd></div>
+      ${!teacher && point.next_review_at ? `<div><dt>最早到期</dt><dd>${esc(date(point.next_review_at))} · ${point.pending_review_count} 道待巩固</dd></div>` : ""}
+    </dl>`;
     root.querySelector("#graph-point-details").innerHTML = `<h2>${esc(point.name)}</h2>
+      ${mastery ? `<div class="graph-mastery-detail"><div class="graph-mastery-top"><div><span>我的掌握度</span>
+        <b>${mastery.score == null ? "—" : `${mastery.score}%`}</b></div>
+        <span class="graph-mastery-status" data-mastery="${esc(mastery.status)}">${masteryLabels[mastery.status]}</span></div>
+        ${mastery.score == null ? "" : progressBar(mastery.score, "知识点掌握度")}
+        <p>${mastery.question_count ? `已测 ${mastery.assessed} / ${mastery.question_count} 题${mastery.assessed ? ` · 最近答对 ${mastery.correct} 题` : ""}` : "本节点暂无可测评的练习题"}</p>
+        <div class="actions">${practice}${mastery.status === "mastered" ? "" : planLink("为此节点做计划", practice ? "secondary" : "primary", id)}</div></div>` : ""}
       ${earlier.length || later.length ? `<dl class="graph-sequence">
         ${earlier.length ? `<div><dt>先修</dt><dd>${esc(earlier.join("、"))}</dd></div>` : ""}
         ${later.length ? `<div><dt>后续</dt><dd>${esc(later.join("、"))}</dd></div>` : ""}</dl>` : ""}
-      <dl class="graph-statistics">
-        <div><dt>自主练习</dt><dd>${point.answered ? `${point.correct} / ${point.answered} 题答对 · ${point.accuracy}%` : "暂无作答"}</dd></div>
-        <div><dt>复习次数</dt><dd>${point.review_count} 次${point.review_count ? ` · 答对 ${point.review_correct} 次` : ""}</dd></div>
-        ${!teacher && point.next_review_at ? `<div><dt>下次复习</dt><dd>${esc(date(point.next_review_at))} · ${point.pending_review_count} 道待巩固</dd></div>` : ""}
-      </dl><h3>学习材料</h3>${sources ? `<ul class="graph-source-list">${sources}</ul>` : '<p class="muted">暂无已确认的材料</p>'}
-      <div class="actions">${point.practice_chapters.map(chapter => link("course",
-        `${teacher ? "预览" : "练习"} · ${esc(chapter.title)}`, "secondary", {course:courseId, chapter:chapter.id, ...(teacher ? {preview:"1"} : {})})).join("")}
-        ${reviewLink}${announcement}</div>`;
+      ${teacher ? statistics : ""}
+      <h3>学习材料</h3>${sources ? `<ul class="graph-source-list">${sources}</ul>` : '<p class="muted">暂无已确认的材料</p>'}
+      <div class="actions">${teacher ? point.practice_chapters.map(chapter => link("course",
+        `预览 · ${esc(chapter.title)}`, "secondary", {course:courseId, chapter:chapter.id, preview:"1"})).join("") : ""}
+        ${reviewLink}${announcement}</div>
+      ${mastery ? `<details class="section-disclosure"><summary>练习与复习统计</summary>${statistics}
+        <p class="muted">掌握度取每道自主练习题最近的判分（含错题复习）。当前题目均有判分且正确率达到 ${graph.mastery_threshold}% 时标为已掌握。</p></details>` : ""}`;
   };
   if (active) {
     renderPoint(active);
+    picker.onchange = () => {
+      renderPoint(picker.value);
+      root.querySelector(`[data-graph-point="${CSS.escape(picker.value)}"]`).scrollIntoView({block:"nearest", inline:"nearest"});
+    };
     root.querySelectorAll("[data-graph-point]").forEach(button => {
       button.onclick = () => renderPoint(button.dataset.graphPoint);
     });
@@ -260,4 +292,77 @@ export async function knowledgeGraphPage(ctx, initialPoint) {
   };
   root.querySelector("#refresh-graph").onclick = () => reload().catch(error => tell(error.message));
   if (graph.editable && active) editor(ctx, graph, course, jobs, reload);
+}
+
+export async function knowledgeFeedbackPage(ctx) {
+  const {api, post, layout, link, params, root, date} = ctx;
+  const courseId = params.get("course") || "";
+  const pointId = params.get("point") || "";
+  const base = `/api/courses/${encodeURIComponent(courseId)}`;
+  const endpoint = `${base}/knowledge-points/${encodeURIComponent(pointId)}/reviews`;
+  const [course, data] = await Promise.all([api(base), api(endpoint)]);
+  const title = `${data.point.name} · 讲评与复习反馈`;
+  const canPublish = data.published && data.question_count > 0 && data.student_count > 0;
+  const results = data.history.map(item => {
+    const review = item.knowledge_review;
+    const accuracy = review.answer_count ? `${Math.round(100 * review.correct_count / review.answer_count)}%` : "—";
+    return `<article class="announcement-card"><div class="announcement-card-head">
+      <span class="tag neutral">${item.audience === "all" ? "全班" : "答错学生"} · ${review.question_count} 题</span><small>${esc(date(item.created_at))}</small></div>
+      <p>${esc(item.body).replace(/\n/g, "<br>")}</p><div class="announcement-meta">
+      <span>收件 ${item.recipient_count} 人</span><span>已读 ${item.read_count} 人</span>
+      <span>完成 ${review.completed_count} / ${item.recipient_count} 人</span>
+      <span>答对 ${review.correct_count} / ${review.answer_count} 题 · 正确率 ${accuracy}</span></div></article>`;
+  }).join("");
+  const distribution = data.distribution.map(item => `<article class="announcement-card"><h3>${esc(item.text)}</h3>
+    <p class="muted">${item.counts.reduce((total, count) => total + count, 0)} 人作答 · ${item.wrong_count} 人答错</p>
+    <ol class="graph-source-list" type="A">${item.options.map((option, index) => `<li>
+      ${esc(option)} · ${item.counts[index]} 人 ${item.answer === index ? '<span class="tag published">正确选项</span>' : ""}</li>`).join("")}</ol>
+    </article>`).join("");
+  layout(`${workspaceNav(ctx, course, "knowledge-graph")}
+    <div class="page-heading"><div><h1>${esc(title)}</h1></div>
+    <div class="actions">${link("knowledge-graph", "返回学习顺序", "secondary", {course:courseId, point:pointId})}
+    <button type="button" class="ghost" id="refresh-knowledge-feedback">${icon("refresh")}刷新</button></div></div>
+    <section class="editor"><div class="section-title"><h2>选项分布</h2></div>
+    <p class="muted">全班 ${data.student_count} 人，已作答 ${data.participant_count} 人，其中 ${data.incorrect_count} 人有错题。每人每题取最近一次自主练习作答。</p>
+    <div class="announcement-list">${distribution || '<p class="muted">暂无可统计的选项记录。</p>'}</div></section>
+    <section class="editor"><div class="section-title"><h2>发布定向讲评</h2></div>
+    ${canPublish ? `<form id="knowledge-feedback-form"><label>讲评内容<textarea name="body" maxlength="5000" required></textarea></label>
+    <div class="editor-fields"><label>受众<select name="audience"><option value="all">全班 · ${data.student_count} 人</option>
+    <option value="incorrect" ${data.incorrect_count ? "" : "disabled"}>该知识点答错的学生 · ${data.incorrect_count} 人</option></select></label>
+    <label>关联材料<select name="source"><option value="">无需附加材料</option>${data.sources.map((source, index) =>
+      `<option value="${index}">${sourceLabel(source)}</option>`).join("")}</select></label></div>
+    <p class="muted">学生会收到站内公告，复习包含当前知识点的 ${data.question_count} 道自主练习题，每人可提交一次。</p>
+    <div class="actions"><button type="submit" class="primary">发布讲评</button></div></form>`
+    : `<p class="muted">${!data.published ? "教学班发布后可以发送讲评。" : !data.student_count ? "请先添加班级学生。" : "请先为该知识点启用至少一道自主练习题。"}</p>`}</section>
+    <section class="editor" id="knowledge-feedback-history"><div class="section-title"><h2>复习反馈</h2></div>
+    <div class="announcement-list">${results || '<p class="muted">暂无已发布的讲评。</p>'}</div></section>`, title);
+  const refresh = root.querySelector("#refresh-knowledge-feedback");
+  refresh.onclick = async () => {
+    refresh.disabled = true;
+    try { await knowledgeFeedbackPage(ctx); }
+    catch (error) { ctx.tell(error.message); }
+    finally { refresh.disabled = false; }
+  };
+  const form = root.querySelector("#knowledge-feedback-form");
+  if (form) form.onsubmit = async event => {
+    event.preventDefault();
+    const button = form.querySelector('[type="submit"]');
+    const values = new FormData(form);
+    const material = values.get("source");
+    const source = material === "" ? null : data.sources[Number(material)];
+    button.disabled = refresh.disabled = true;
+    try {
+      const item = await post(endpoint, {body:values.get("body"), audience:values.get("audience"),
+        source:source ? {resource_id:source.resource_id, page:source.page} : null});
+      form.reset();
+      try {
+        await knowledgeFeedbackPage(ctx);
+        root.querySelector("#knowledge-feedback-history").scrollIntoView({block:"nearest"});
+        ctx.tell(`讲评已发给 ${item.recipient_count} 人`);
+      } catch {
+        ctx.tell(`讲评已发给 ${item.recipient_count} 人。反馈暂未刷新，请点击刷新。`);
+      }
+    } catch (error) { ctx.tell(error.message); }
+    finally { button.disabled = refresh.disabled = false; }
+  };
 }

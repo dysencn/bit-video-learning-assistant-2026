@@ -127,7 +127,7 @@
 #platform .radar text .radar-value{font-size:12px;font-weight:650;fill:var(--accent)}
 #platform .radar-ring{stroke:var(--line)}
 #platform .radar line{stroke:var(--line)}
-#platform .radar-area{fill:color-mix(in srgb, var(--chart-violet) 19%, transparent);stroke:var(--chart-line);stroke-width:2}
+#platform .radar-area{fill:color-mix(in srgb, var(--chart-primary) 19%, transparent);stroke:var(--chart-line);stroke-width:2}
 #platform .radar-dot{fill:var(--accent);stroke:var(--surface);stroke-width:1.5}
 #platform .radar-card h3{font-size:21px;margin:5px 0 9px}
 #platform .radar-card .muted{font-size:12px}

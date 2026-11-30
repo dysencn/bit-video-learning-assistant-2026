@@ -1,13 +1,13 @@
 import {teacherProgramming, bindTeacherProgramming, programmingPage, programmingRecord} from "/static/programming.js";
 import {quizPage} from "/static/ai-quiz.js";
 import {analysisLink, analysisPage, programmingAdvicePage} from "/static/analysis.js";
-import { esc, icon, number, assignmentSubmissionText } from "/static/ui.js";
+import { esc, icon, assignmentSubmissionText } from "/static/ui.js";
 import { analyticsPage, reviewCenter } from "/static/learning-pages.js";
 import { assignmentsPage, assignmentDetailPage, gradebookPage, studentDetailPage,
          announcementsPage } from "/static/course-pages.js";
 import {teachingCoursesPage, courseLabel} from "/static/teaching-courses.js";
 import {classStudentsPage} from "/static/class-students.js";
-import {dashboardPlan} from "/static/learning-plan.js";
+import {renderWorkbench} from "/static/workbench.js";
 import {learningFilePage} from "/static/learning-file.js";
 import {workspaceNav, teachingAiPage} from "/static/teacher-workspace.js";
 import {assignmentBuilderPage} from "/static/assignment-builder.js";
@@ -210,60 +210,22 @@ async function dashboard() {
     api(teacher ? "/api/teacher/analytics" : "/api/student/profile")];
   if (!teacher) requests.push(api("/api/assignments").catch(() => []),
     api("/api/announcements").catch(() => ({items: [], unread_count: 0})),
-    api("/api/student/plan").catch(() => null));
-  const [courses, logs, extra, assignments = [], inbox = {items: [], unread_count: 0}, plan = null] = await Promise.all(requests);
-  const wrong = teacher ? [] : await api("/api/wrong-questions");
+    api("/api/student/plan").catch(() => null), api("/api/wrong-questions"));
+  const [courses, logs, extra, assignments = [], inbox = {items: [], unread_count: 0}, plan = null, wrong = []] = await Promise.all(requests);
   unreadAnnouncements = inbox.unread_count || 0;
   const endOfDay = new Date();
   endOfDay.setHours(23, 59, 59, 999);
-  const due = wrong.filter(item => item.status !== "mastered" && new Date(item.next_review_at) <= endOfDay).length;
-  const openAssignments = assignments.filter(item => item.can_start).length;
-  const stats = teacher ? [[courses.length,"我的教学班"],[extra.overview.student_count,"班级学生"],
-    [extra.overview.submission_count,"课程作答"],[number(extra.overview.average_score),"平均成绩"]]
-    : [[courses.length,"我的教学班"],[openAssignments,"待完成作业"],[due,"今日待复习"],[number(extra.profile.average_score),"平均成绩"]];
-  const courseCards = courses.map(course => {
-    const entries = logs.filter(record => record.course_id === course.id);
-    const chapterIds = new Set(entries.flatMap(record => [record.chapter_id, ...(record.details || []).map(detail => detail.chapter_id)]).filter(Boolean));
-    const completed = course.chapters.filter(chapter => chapterIds.has(chapter.id)).length;
-    const category = ["deep-learning", "web", "machine-learning"].includes(course.category) ? course.category : "python";
-    const statusLabel = course.status === "published" ? "已发布" : course.status === "archived" ? "已归档" : "草稿";
-    const questionCount = course.questions.filter(q => q.status !== "retired").length
-      + (course.programming_questions || []).filter(q => q.status !== "retired").length;
-    return `<article class="course-card"><div class="course-cover"><img src="/static/course-${category}.svg" alt="" loading="lazy">${teacher ? `<span class="tag ${course.status}">${statusLabel}</span>` : ""}</div><div class="course-content"><div class="course-audience">${course.major_ids.length === majors.length ? '<span class="course-kind">所有专业</span>' : course.major_ids.map(mid => `<span class="course-kind">${esc(majorName(mid))}</span>`).join("")}${course.demo ? '<span class="demo-label">示例课程</span>' : ""}</div><h3>${esc(course.title)}</h3>${course.teaching_class ? `<span class="dashboard-class-label">${esc([course.teaching_class, course.term].filter(Boolean).join(" · "))}</span>` : ""}${course.description ? `<p>${esc(course.description)}</p>` : ""}<span class="meta">${esc(course.teacher)} · ${course.chapters.length} 章 · ${questionCount} 道练习</span>${teacher ? `<p class="course-progress-label">${course.resources.length} 份学习资源 · ${entries.length} 次提交</p>` : `<div class="course-progress-label"><span>已练习 ${completed} / ${course.chapters.length} 章</span><span>${Math.round(completed/Math.max(1,course.chapters.length)*100)}%</span></div><progress class="course-progress" max="${Math.max(1,course.chapters.length)}" value="${completed}" aria-label="${esc(course.title)}章节练习进度"></progress>`}${link(teacher ? "edit-course" : "course", teacher ? (course.status === "archived" ? "查看归档课程" : "进入教学空间") : "继续学习", "course-link", {course:course.id})}</div></article>`;
-  }).join("");
-  const assignmentCards = assignments.filter(item => item.can_start || item.pending_release || item.latest_submission_id)
-    .slice(0, 3).map(item => `<article class="assignment-card"><div class="assignment-card-head"><span class="tag ${assignmentStateClass(assignmentDisplayState(item))}">${assignmentStateLabel(assignmentDisplayState(item))}</span><small>${esc(item.course_name)}</small></div><h3>${esc(item.title)}</h3><p class="task-meta"><span>${item.due_at ? `截止 ${date(item.due_at)}` : "未设置截止时间"}</span><b>${assignmentSubmissionText(item)}</b>${item.best_score !== null ? `<span>最高 ${item.best_score} 分</span>` : ""}</p><div class="actions">${link("assignment", item.latest_submission_id ? (item.can_start ? "继续作答" : item.answers_locked ? "查看详情" : "查看答案") : "去完成", "secondary", {assignment:item.id})}</div></article>`).join("");
-  const announcementCards = (inbox.items || []).slice(0, 2).map(item => `<article class="announcement-card ${item.read ? "" : "unread"}"><div class="announcement-card-head"><span class="tag ${item.pinned ? "attention" : "neutral"}">${item.pinned ? "置顶公告" : esc(item.course_name)}</span><small>${date(item.created_at)}</small></div><h3>${esc(item.title)}</h3><p>${esc(item.body).replace(/\n/g, "<br>")}</p></article>`).join("");
-  const title = `${user.name}的工作台`;
-  const recentCourse = logs.find(record => courses.some(course => course.id === record.course_id));
-  const resumeCourse = courses.find(course => course.id === recentCourse?.course_id) || courses[0];
-  const buttons = teacher
-    ? link("new-course", `${icon("plus")}新建教学班`, "primary") + link("teaching", "课程与作业")
-    : (resumeCourse ? link("course", `${icon("book")}继续学习`, "primary", {course:resumeCourse.id}) : "")
-      + link("learning-center", `${icon("target")}学习计划`, resumeCourse ? "secondary" : "primary", {tab:"plan"});
-  layout(`
-    <div class="hero dashboard-hero">
-      <div><h1>${esc(title)}</h1>
-        <div class="hero-actions">${buttons}</div></div>
-      <div class="hero-art" aria-hidden="true">${icon(teacher ? "chart" : "book")}<span class="art-orbit orbit-one"></span><span class="art-orbit orbit-two"></span></div>
-    </div>
-    <div class="dashboard-stats">${stats.map(([value,label]) => `<div><b>${value}</b><span>${label}</span></div>`).join("")}</div>
-    ${plan && !teacher ? dashboardPlan(plan, link, due) : ""}
-    <section>
-      <div class="section-title"><h2>我的教学班</h2><button class="ghost" id="refresh">${icon("refresh")}刷新</button></div>
-      <div class="course-grid">${courseCards || (teacher ? '<div class="empty-state">暂无教学班。</div>' : '<div class="empty-state">尚未加入教学班，请联系任课教师。</div>')}</div>
-    </section>
-    ${!teacher ? `<section>
-      <div class="section-title"><h2>我的作业</h2>${link("assignments", "全部作业", "text-link")}</div>
-      <div class="assignment-grid">${assignmentCards || '<div class="empty">暂无待完成作业。</div>'}</div></section>
-      <section><div class="section-title"><h2>最新公告</h2>${link("announcements", "全部公告", "text-link")}</div>
-      <div class="announcement-list">${announcementCards || '<div class="empty">暂无公告。</div>'}</div></section>` : ""}
-    <section><div class="section-title"><h2>${teacher ? "最近的学生提交" : "最近的自主练习"}</h2>
-      ${link(teacher ? "records" : "learning-center", "全部记录", "text-link", teacher ? {} : {tab:"practice"})}</div>
-      ${recordList((teacher ? logs : logs.filter(r => !r.assignment_id)).slice(0,5),teacher)}</section>
-    ${!teacher ? `<section><div class="section-title"><h2>最近的作业记录</h2>${link("learning-center", "全部作业记录", "text-link", {tab:"assignments"})}</div>
-      ${recordList(logs.filter(r => r.assignment_id).slice(0,5),false)}</section>` : ""}`, title);
-  root.querySelector("#refresh").onclick = () => dashboard().catch(error => tell(error.message));
+  const due = wrong.filter(item => item.status !== "mastered" && item.next_review_at && new Date(item.next_review_at) <= endOfDay).length;
+  renderWorkbench(context(), {courses, logs, extra, assignments, inbox, plan, due});
+  root.querySelector("#refresh").onclick = async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await dashboard();
+      root.querySelector("#refresh")?.focus({preventScroll:true});
+    } catch (error) { tell(error.message); }
+    finally { button.disabled = false; }
+  };
 }
 
 // 资料阅读进度：段落进入视口并停留一小段时间才算"读过"；累计到 60% 时后端补一条阅读事件。

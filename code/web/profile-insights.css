@@ -28,8 +28,8 @@
 #platform .radar-compare { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; margin-top:16px }
 #platform .radar-section {
   --radar-ink:var(--accent);
-  --radar-line:var(--chart-violet);
-  --radar-fill:color-mix(in srgb, var(--chart-violet) 20%, transparent);
+  --radar-line:var(--chart-primary);
+  --radar-fill:color-mix(in srgb, var(--chart-primary) 20%, transparent);
   --radar-bg:var(--accent-soft);
   padding:clamp(12px,2.2vw,22px);
   background:var(--radar-bg);

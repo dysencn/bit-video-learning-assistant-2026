@@ -39,22 +39,25 @@ function progressStat(label, done, total, rate) {
 }
 
 export function dashboardPlan(plan, link, due) {
-  const tasks = plan.plan?.tasks;
+  const tasks = plan?.plan?.tasks;
   const next = tasks?.cards.find(task => !task.done);
-  const hasGoal = Boolean(plan.plan?.goal);
-  return `<section class="plan-card dashboard-plan" aria-labelledby="dashboard-plan-title">
-    <div class="plan-section-head"><h2 id="dashboard-plan-title">今日任务</h2>${taskStatus(plan)}</div>
-    ${next ? `<p class="plan-next"><span class="tag neutral">${taskKinds[next.kind]?.[0] || "任务"}</span><strong>${esc(next.title)}</strong></p>` : ""}
-    ${hasGoal ? `<div class="plan-progress-grid">
-      ${progressStat("今日完成", tasks?.done ?? 0, tasks?.total ?? 0, tasks?.rate)}
+  const hasGoal = Boolean(plan?.plan?.goal);
+  const [category, , graphic] = taskKinds[next?.kind] || (due ? taskKinds.review : ["计划", "", "target"]);
+  const action = next ? taskAction(link, next, "primary small")
+    : due ? link("review-center", "开始复习", "primary small", {tab:"today"}) : "";
+  const planLink = link("learning-center", hasGoal ? "计划与打卡" : "设置学习目标", "text-link", {tab:"plan"});
+  const showProgress = hasGoal && (tasks?.total || plan.week.plan_cards);
+  return `<section class="workbench-panel dashboard-plan" aria-labelledby="dashboard-plan-title">
+    <div class="workbench-panel-head"><h2 id="dashboard-plan-title">今日任务</h2>${planLink}</div>
+    <div class="workbench-today-body${showProgress ? " with-progress" : ""}">
+    ${action ? `<div class="workbench-task"><span class="workbench-icon">${icon(graphic)}</span>
+      <div class="workbench-row-copy"><b>${next ? esc(next.title) : `${due} 道错题待复习`}</b><small>${category}${next ? ` · ${next.minutes} 分钟` : ""}</small></div>
+      ${action}</div>`
+      : `<p class="workbench-empty">${plan ? taskStatus(plan) : "暂时无法读取学习计划。"}</p>`}
+    ${showProgress ? `<div class="plan-progress-grid workbench-plan-progress">
+      ${progressStat("今日计划", tasks?.done ?? 0, tasks?.total ?? 0, tasks?.rate)}
       ${progressStat("本周计划", plan.week.plan_done, plan.week.plan_cards, plan.week.plan_rate)}
-    </div>` : ""}
-    <div class="actions">
-      ${next ? taskAction(link, next, "primary") : ""}
-      ${link("learning-center", hasGoal ? "查看计划与打卡" : "设置学习目标", next ? "secondary" : "primary", {tab:"plan"})}
-      ${next?.kind !== "review" && due ? link("review-center", `复习 ${due} 道错题`, "secondary", {tab:"today"}) : ""}
-    </div>
-  </section>`;
+    </div>` : ""}</div></section>`;
 }
 
 function todayTasks(plan, link) {

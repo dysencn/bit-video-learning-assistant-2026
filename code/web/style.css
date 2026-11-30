@@ -126,7 +126,7 @@ body:has(#platform)>header,body:has(#platform)>main{display:none}#platform{min-h
 #platform .radar{width:100%;max-width:270px;justify-self:center;overflow:visible}
 #platform .radar line{stroke:var(--line);stroke-width:1}
 #platform .radar-ring{fill:none;stroke:var(--line);stroke-width:1}
-#platform .radar-area{fill:color-mix(in srgb, var(--chart-violet) 33%, transparent);stroke:var(--chart-line);stroke-width:2}
+#platform .radar-area{fill:color-mix(in srgb, var(--chart-primary) 33%, transparent);stroke:var(--chart-line);stroke-width:2}
 #platform .radar text{fill:var(--accent);font-size:10px;font-family:"Microsoft YaHei",sans-serif}
 #platform .radar-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:15px}
 #platform .radar-legend span{font-size:11px;color:var(--accent);background:var(--surface);border-radius:6px;padding:6px 8px}

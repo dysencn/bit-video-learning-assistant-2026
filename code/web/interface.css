@@ -109,12 +109,12 @@ input::placeholder, textarea::placeholder { color: var(--subtle); opacity: 1 }
   box-shadow: 0 2px 8px var(--shadow-strong);
 }
 #platform .primary:hover:not(:disabled) { background: var(--accent-hover); box-shadow: 0 4px 11px var(--shadow-strong) }
-#platform :is(.secondary, .assignment-card .actions > .secondary, .course-content .course-link) {
+#platform :is(.secondary, .assignment-card .actions > .secondary) {
   color: var(--accent);
   background: var(--accent-soft);
   border: 1px solid var(--accent-line);
 }
-#platform :is(.secondary, .assignment-card .actions > .secondary, .course-content .course-link):hover:not(:disabled) {
+#platform :is(.secondary, .assignment-card .actions > .secondary):hover:not(:disabled) {
   color: var(--accent);
   background: var(--surface-hover);
   border-color: var(--line-strong);
@@ -142,7 +142,7 @@ input::placeholder, textarea::placeholder { color: var(--subtle); opacity: 1 }
 #platform :is(.text-link, .key-settings):hover { text-decoration: underline; text-underline-offset: .19em }
 #platform .link-indicator { display: inline-flex; flex: none; margin-inline-start: .32em; vertical-align: -.1em }
 #platform .link-indicator .ui-icon { width: .91em; height: .91em }
-#platform .actions .link-indicator, #platform .hero-actions .link-indicator { margin-inline-start: 0 }
+#platform .actions .link-indicator { margin-inline-start: 0 }
 #platform :is(input:not([type=checkbox]):not([type=radio]), select, textarea) {
   color: var(--ink);
   background-color: var(--control);
@@ -218,99 +218,16 @@ input::placeholder, textarea::placeholder { color: var(--subtle); opacity: 1 }
 #platform .radar-coverage { color: var(--muted); font-weight: 550 }
 #platform .notice { max-width: min(90vw, 620px); width: max-content; z-index: 20; font-size: 15px; overflow-wrap: anywhere }
 
-/* Workbench and sign-in. */
-#platform .hero.dashboard-hero {
-  position: relative;
-  isolation: isolate;
-  min-height: 265px;
-  padding: clamp(24px, 4.3vw, 56px);
-  color: #f5f4ff;
-  background:
-    radial-gradient(ellipse at 81% 41%, #524c9790, transparent 50%),
-    linear-gradient(111deg, #141525 28%, #1e213e 74%, #242544);
-  border: 1px solid #57567b;
-  border-radius: 22px;
-  box-shadow: 0 13px 34px var(--shadow-strong);
-}
-#platform .dashboard-hero::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background-image: radial-gradient(circle, #dcd8ff44 1px, transparent 1.5px);
-  background-size: 23px 23px;
-  mask-image: linear-gradient(90deg, transparent 37%, black 94%);
-  pointer-events: none;
-}
-#platform .dashboard-hero h1 { color: #f8f7ff; font-size: clamp(34px, 4.4vw, 62px); max-width: 100%; overflow-wrap: anywhere }
-#platform .dashboard-hero .hero-actions { margin-top: 27px; gap: 10px }
-#platform .dashboard-hero .hero-actions > a { min-height: 46px; font-size: 15px }
-#platform .dashboard-hero .hero-actions .primary { color: #211a46; background: #e2dbff; border-color: #e2dbff }
-#platform .dashboard-hero .hero-actions .primary:hover { background: #f1edff }
-#platform .dashboard-hero .hero-actions .secondary { color: #f5f3ff; background: #d9d5ff15; border-color: #b2aed2 }
-#platform .dashboard-hero .hero-actions .secondary:hover { background: #d9d5ff33; border-color: #d9d5ff }
-#platform .hero-art {
-  width: clamp(180px, 29vw, 355px);
-  min-height: 166px;
-  margin: -15px 0;
-  transform: none;
-  color: #e4dfff;
-}
-#platform .hero-art > .ui-icon {
-  width: 66px;
-  height: 66px;
-  padding: 20px;
-  stroke-width: 1.1;
-  background: linear-gradient(150deg, #4f4c86, #23213f);
-  border: 1px solid #ddd3ff74;
-  border-radius: 22px;
-  box-shadow: 0 20px 42px #0b0d237d, inset 0 1px 0 #ffffff30;
-  transform: rotate(-9deg);
-}
-#platform .hero-art .art-orbit {
-  inset: 50% auto auto 50%;
-  width: min(95%, 310px);
-  height: 78%;
-  border: 1px solid #d1caff49;
-  transform: translate(-50%, -50%) rotate(-24deg);
-}
-#platform .hero-art .orbit-two {
-  height: 90%;
-  width: min(80%, 250px);
-  transform: translate(-50%, -50%) rotate(31deg);
-  border-color: #93baff55;
-}
-#platform .hero-art .orbit-two::after {
-  content: "";
-  position: absolute;
-  top: 12%;
-  right: 10%;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #bcb2ff;
-  box-shadow: 0 0 14px #ad9dff;
-}
-
-#platform :is(.dashboard-stats, .catalog-stats) { border-radius: 16px; box-shadow: none }
-#platform :is(.dashboard-stats, .catalog-stats) > div > b,
+#platform .catalog-stats { border-radius: 16px; box-shadow: none }
+#platform .catalog-stats > div > b,
 #platform .analytics-card > b { color: var(--ink); letter-spacing: -.04em }
 #platform .analytics-card > .stat-icon { color: var(--accent); background: var(--accent-soft); width: 40px; height: 40px }
-#platform :is(.dashboard-stats, .catalog-stats) > div > span,
+#platform .catalog-stats > div > span,
 #platform .analytics-card > span:not(.stat-icon) { color: var(--ink-soft) }
-#platform .dashboard-plan .plan-section-head { align-items: center; margin-bottom: 11px }
-#platform .dashboard-plan .plan-next { margin: 0 0 17px }
-#platform .dashboard-plan .plan-progress-grid { margin-top: 0 }
-#platform .course-card { overflow: hidden; background: var(--surface); box-shadow: 0 6px 24px var(--shadow) }
-#platform .course-cover { height: clamp(116px, 13.5vw, 175px) }
-:root[data-theme="dark"] #platform .course-cover img { filter: brightness(.68) saturate(.9) }
-#platform .course-cover > .tag { border-color: var(--line); background: var(--surface); color: var(--ink-soft) }
-#platform .course-cover > .tag.published { background: var(--success-soft); color: var(--success) }
-#platform .course-content .course-link { justify-content: space-between }
-#platform :is(.course-card, .subject-card, .analytics-card, .assignment-card, .assignment-manage-card) {
+#platform :is(.subject-card, .analytics-card, .assignment-card, .assignment-manage-card) {
   transition: box-shadow .16s, border-color .16s;
 }
-#platform :is(.course-card, .subject-card, .assignment-card, .assignment-manage-card):focus-within {
+#platform :is(.subject-card, .assignment-card, .assignment-manage-card):focus-within {
   border-color: var(--accent-line);
   box-shadow: 0 8px 24px var(--shadow);
 }
@@ -419,13 +336,7 @@ input::placeholder, textarea::placeholder { color: var(--subtle); opacity: 1 }
 @media (max-width: 700px) {
   #platform .shell, #platform .video-shell { padding-top: 24px }
   #platform .page-heading { flex-wrap: wrap; gap: 14px }
-  #platform .hero.dashboard-hero { min-height: 0; padding: 25px 22px }
-  #platform .dashboard-hero .hero-actions { margin-top: 20px }
-  #platform .hero-art { display: none }
-  #platform .dashboard-hero::before { mask-image: linear-gradient(90deg, transparent 48%, black 96%) }
-  #platform :is(.dashboard-stats, .catalog-stats) > div:nth-child(2n) { border-inline-end: 0 }
-  #platform .dashboard-plan .plan-progress-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px }
-  #platform .dashboard-plan .plan-goal-head b { font-size: 19px }
+  #platform .catalog-stats > div:nth-child(2n) { border-inline-end: 0 }
   #platform .nav-link { font-size: 14px; min-height: 43px }
   #platform .video-shell .summary-panel { padding: 17px }
 }

@@ -1,6 +1,5 @@
 (() => {
   const key = "zhixue-theme";
-  const system = window.matchMedia("(prefers-color-scheme: dark)");
   const root = document.documentElement;
   const isTheme = value => value === "light" || value === "dark";
   let preference;
@@ -12,7 +11,7 @@
   }
 
   function applyTheme() {
-    const theme = preference || (system.matches ? "dark" : "light");
+    const theme = preference || "light";
     if (root.dataset.theme === theme) return;
     root.dataset.theme = theme;
     for (const button of document.querySelectorAll("[data-theme-toggle]")) {
@@ -33,7 +32,6 @@
     }
     applyTheme();
   });
-  system.addEventListener("change", applyTheme);
   window.addEventListener("storage", event => {
     if (event.key !== key && event.key !== null) return;
     preference = isTheme(event.newValue) ? event.newValue : undefined;

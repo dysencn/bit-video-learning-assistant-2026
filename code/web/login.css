@@ -1,0 +1,113 @@
+#platform .login-layout {
+  max-width: 1200px;
+  margin-inline: auto;
+}
+
+#platform .login-layout .auth-grid {
+  grid-template-columns: minmax(0, 1.28fr) minmax(340px, .92fr);
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--accent-line);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: 0 16px 44px var(--shadow);
+  overflow: hidden;
+}
+
+#platform .login-layout .auth-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+  padding: clamp(24px, 4vw, 54px);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#platform .login-layout .auth-card h1 {
+  font-size: clamp(28px, 3.05vw, 39px);
+  margin-bottom: 20px;
+}
+
+#platform .login-story {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-width: 0;
+  padding: clamp(28px, 4.4vw, 58px) clamp(24px, 4vw, 56px) 24px;
+  border-inline-end: 1px solid var(--accent-line);
+  background:
+    radial-gradient(ellipse at 88% 23%, var(--accent-soft), transparent 68%),
+    linear-gradient(145deg, var(--surface-1), var(--accent-soft));
+}
+
+#platform .login-story-title {
+  font-size: clamp(35px, 4.15vw, 60px);
+  line-height: 1.12;
+  font-weight: 750;
+  letter-spacing: -.03em;
+  color: var(--ink);
+}
+
+#platform .login-story-title span { color: var(--accent) }
+#platform .login-story-caption { margin-top: 14px; color: var(--ink-soft); font-size: 16px; line-height: 1.65 }
+#platform .login-illustration { display: block; align-self: center; width: min(100%, 580px); height: auto }
+#platform .login-art-raised { filter: drop-shadow(0 8px 9px var(--shadow-strong)) }
+
+#platform .login-layout .demo-panel {
+  margin-top: 18px;
+  padding: clamp(18px, 2.5vw, 28px);
+  border-radius: 18px;
+  box-shadow: 0 8px 32px var(--shadow);
+}
+
+#platform .login-demo-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 13px; margin-bottom: 12px }
+#platform .login-demo-head h2 { margin: 0; font-size: 22px }
+#platform .login-demo-head p { color: var(--muted); font-size: 14px }
+#platform .login-demo-groups { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.35fr); gap: 12px 22px }
+#platform .login-demo-groups .demo-account-group { min-width: 0 }
+#platform .login-demo-groups .demo-account-group + .demo-account-group {
+  margin: 0;
+  padding-inline-start: 22px;
+  border-inline-start: 1px solid var(--line);
+}
+#platform .login-demo-groups .demo-accounts { grid-template-columns: repeat(var(--login-account-columns, 2), minmax(0, 1fr)) }
+#platform .login-demo-groups .demo-account-group:last-child { --login-account-columns: 4 }
+#platform .login-demo-groups .fill-account { min-height: 53px; padding: 7px 9px; gap: 8px }
+#platform .login-demo-groups .fill-account .avatar { width: 31px; height: 31px; font-size: 14px }
+#platform .login-layout .demo-panel .section-disclosure { margin-top: 14px }
+
+@media (max-width: 1100px) {
+  #platform .login-demo-groups .demo-account-group:last-child { --login-account-columns: 3 }
+}
+
+@media (max-width: 860px) {
+  #platform .login-layout .auth-grid { grid-template-columns: minmax(0, 1fr) }
+  #platform .login-story {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    padding: clamp(19px, 4vw, 34px);
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--accent-line);
+  }
+  #platform .login-story-title { font-size: clamp(25px, 5.3vw, 43px) }
+  #platform .login-story-caption { margin-top: 10px; font-size: 14px }
+  #platform .login-illustration { max-width: 325px; justify-self: center }
+  #platform .login-demo-groups { grid-template-columns: minmax(0, 1fr) }
+  #platform .login-demo-groups .demo-account-group + .demo-account-group { padding: 0; border: 0 }
+}
+
+@media (max-width: 520px) {
+  #platform .login-layout .auth-grid { border-radius: 18px }
+  #platform .login-story { grid-template-columns: minmax(0, 1fr) minmax(0, .77fr); gap: 7px; padding: 16px 18px }
+  #platform .login-story-title { font-size: clamp(22px, 6.3vw, 30px) }
+  #platform .login-story-caption { margin-top: 8px; font-size: 13px }
+  #platform .login-layout .auth-card { padding: 20px 18px }
+  #platform .login-demo-groups .demo-account-group:last-child { --login-account-columns: 2 }
+  #platform .login-demo-groups .fill-account { grid-template-columns: auto minmax(0, 1fr) }
+  #platform .login-demo-groups .fill-account > .ui-icon { display: none }
+}

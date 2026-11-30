@@ -1,6 +1,6 @@
 import {esc, icon} from "/static/ui.js";
 
-const statusName = state => ({published:"已发布", draft:"草稿", archived:"已归档"}[state] || state);
+export const statusName = state => ({published:"已发布", draft:"草稿", archived:"已归档"}[state] || state);
 export const courseLabel = course => `${course.title}${course.teaching_class ? ` · ${course.teaching_class}` : ""}`;
 
 export async function teachingCoursesPage(ctx) {
@@ -38,8 +38,11 @@ export async function teachingCoursesPage(ctx) {
     const updated = group => Math.max(...group.courses.map(c => Date.parse(c.updated_at || c.created_at) || 0));
     groups.sort((a,b) => state.sort === "title" ? a.title.localeCompare(b.title,"zh-CN") : updated(b)-updated(a) || a.title.localeCompare(b.title,"zh-CN"));
     const pages = Math.max(1,Math.ceil(groups.length/6)); state.page = Math.min(state.page,pages);
+    root.querySelector(".catalog-result-heading").hidden =
+      !term && state.status === "all" && state.major === "all" && state.sort === "updated";
     root.querySelector("#catalog-result-count").textContent = `${groups.length} 门课程 · ${filtered.length} 个教学班`;
-    root.querySelector("#catalog-results").innerHTML = groups.slice((state.page-1)*6,state.page*6).map(group => `<section class="subject-card"><div class="subject-heading"><span class="subject-symbol">${icon(group.code.startsWith("DL") || group.code.startsWith("ML") ? "target" : "layers")}</span><div><span class="eyebrow">${esc(group.code || "课程")}</span><h2>${esc(group.title)}</h2></div><span class="subject-class-count">${group.courses.length} 个教学班</span></div>
+    root.querySelector("#catalog-results").innerHTML = groups.slice((state.page-1)*6,state.page*6).map(group => `<section class="subject-card"><div class="subject-heading"><span class="subject-symbol">${icon(group.code.startsWith("DL") || group.code.startsWith("ML") ? "target" : "layers")}</span><div><span class="eyebrow">${esc(group.code || "课程")}</span><h2>${esc(group.title)}</h2></div><span class="subject-class-count">${group.courses.length} 个教学班</span>
+      <a class="secondary small subject-progress" href="${esc(href("class-progress", {course:group.courses[0].id}))}">${icon("chart")}班级进度</a></div>
       <div class="teaching-class-list">${group.courses.sort((a,b) => (a.teaching_class || "").localeCompare(b.teaching_class || "","zh-CN")).map(course => {
         const items = assignments.get(course.id);
         const open = items?.filter(a => ["open","late"].includes(a.state)).length;
@@ -58,7 +61,14 @@ export async function teachingCoursesPage(ctx) {
   }
   root.querySelector("#catalog-search").oninput = event => {state.q=event.target.value;state.page=1;render();};
   for (const field of ["status","major","sort"]) root.querySelector(`#catalog-${field}`).onchange = event => {state[field]=event.target.value;state.page=1;render();};
-  root.querySelector("#catalog-clear").onclick = () => {state={q:"",status:"all",major:"all",sort:"updated",page:1};root.querySelector("#catalog-search").value="";for (const field of ["status","major","sort"]) root.querySelector(`#catalog-${field}`).value=state[field];render();};
+  root.querySelector("#catalog-clear").onclick = () => {
+    state = {q:"",status:"all",major:"all",sort:"updated",page:1};
+    const search = root.querySelector("#catalog-search");
+    search.value = "";
+    for (const field of ["status","major","sort"]) root.querySelector(`#catalog-${field}`).value = state[field];
+    render();
+    search.focus();
+  };
   root.querySelector("#catalog-refresh").onclick = () => teachingCoursesPage(ctx).catch(error=>tell(error.message));
   render();
 }

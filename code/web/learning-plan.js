@@ -39,23 +39,25 @@ function progressStat(label, done, total, rate) {
 }
 
 export function dashboardPlan(plan, link, due) {
-  const tasks = plan.plan?.tasks;
+  const tasks = plan?.plan?.tasks;
   const next = tasks?.cards.find(task => !task.done);
-  const hasGoal = Boolean(plan.plan?.goal);
-  return `<section class="plan-card dashboard-plan" aria-labelledby="dashboard-plan-title">
-    <div class="plan-section-head"><div><h2 id="dashboard-plan-title">今日任务</h2>
-      ${next ? `<p class="plan-next"><span class="tag neutral">${taskKinds[next.kind]?.[0] || "任务"}</span><strong>${esc(next.title)}</strong></p>` : ""}
-    </div>${taskStatus(plan)}</div>
-    ${hasGoal ? `<div class="plan-progress-grid">
-      ${progressStat("今日完成", tasks?.done ?? 0, tasks?.total ?? 0, tasks?.rate)}
+  const hasGoal = Boolean(plan?.plan?.goal);
+  const [category, , graphic] = taskKinds[next?.kind] || (due ? taskKinds.review : ["计划", "", "target"]);
+  const action = next ? taskAction(link, next, "primary small")
+    : due ? link("review-center", "开始复习", "primary small", {tab:"today"}) : "";
+  const planLink = link("learning-center", hasGoal ? "计划与打卡" : "设置学习目标", "text-link", {tab:"plan"});
+  const showProgress = hasGoal && (tasks?.total || plan.week.plan_cards);
+  return `<section class="workbench-panel dashboard-plan" aria-labelledby="dashboard-plan-title">
+    <div class="workbench-panel-head"><h2 id="dashboard-plan-title">今日任务</h2>${planLink}</div>
+    <div class="workbench-today-body${showProgress ? " with-progress" : ""}">
+    ${action ? `<div class="workbench-task"><span class="workbench-icon">${icon(graphic)}</span>
+      <div class="workbench-row-copy"><b>${next ? esc(next.title) : `${due} 道错题待复习`}</b><small>${category}${next ? ` · ${next.minutes} 分钟` : ""}</small></div>
+      ${action}</div>`
+      : `<p class="workbench-empty">${plan ? taskStatus(plan) : "暂时无法读取学习计划。"}</p>`}
+    ${showProgress ? `<div class="plan-progress-grid workbench-plan-progress">
+      ${progressStat("今日计划", tasks?.done ?? 0, tasks?.total ?? 0, tasks?.rate)}
       ${progressStat("本周计划", plan.week.plan_done, plan.week.plan_cards, plan.week.plan_rate)}
-    </div>` : ""}
-    <div class="actions">
-      ${next ? taskAction(link, next, "primary") : ""}
-      ${link("learning-center", hasGoal ? "查看计划与打卡" : "设置学习目标", next ? "secondary" : "primary", {tab:"plan"})}
-      ${next?.kind !== "review" && due ? link("review-center", `复习 ${due} 道错题`, "secondary", {tab:"today"}) : ""}
-    </div>
-  </section>`;
+    </div>` : ""}</div></section>`;
 }
 
 function todayTasks(plan, link) {
@@ -138,6 +140,15 @@ function masteryPlanPoints(points) {
     </li>`).join("")}</ol></div>`;
 }
 
+function budgetAdvice(verdict, notes = []) {
+  if (!verdict?.advice) return "";
+  const status = {loose:"有余量", ok:"匹配", tight:"偏紧"}[verdict.verdict];
+  return `<details class="section-disclosure plan-advice"><summary>时间预算建议
+    <span class="tag ${verdict.verdict === "tight" ? "attention" : "neutral"}">${status}</span></summary>
+    <p class="muted">${esc(verdict.advice)}</p>
+    ${notes.length ? `<p class="muted">${esc(notes.join("。"))}。</p>` : ""}</details>`;
+}
+
 export function learningPlanPanel(plan, link) {
   const goal = plan.plan?.goal;
   return `
@@ -152,7 +163,7 @@ export function learningPlanPanel(plan, link) {
         <div><dt>每周可学</dt><dd>${goal.parsed.allowed_days} 天</dd></div>
         <div><dt>预计工作量</dt><dd>${plan.plan.workload?.minutes ?? 0} 分钟</dd></div>
         <div><dt>预算占比</dt><dd>${Math.round((plan.plan.verdict?.ratio || 0) * 100)}%</dd></div></dl>` : ""}
-      ${goal && plan.plan.verdict?.advice ? `<p class="plan-verdict ${esc(plan.plan.verdict.verdict)}">${esc(plan.plan.verdict.advice)}</p>` : ""}
+      ${goal ? budgetAdvice(plan.plan.verdict) : ""}
       ${goal?.parsed.graph ? masteryPlanPoints(plan.plan.workload?.points) : ""}
       <details class="section-disclosure" ${goal ? "" : "open"}><summary>${goal ? "调整目标" : "设定目标"}</summary>
         <form class="plan-goal-form" id="plan-goal-form"><label>我的目标<textarea id="plan-goal-text" rows="2" maxlength="200" minlength="4" required placeholder="例如：4 周内学完 Python 的循环和函数，每周投入 5 小时">${esc(goal?.text || "")}</textarea></label>
@@ -184,7 +195,7 @@ export function bindLearningPlan({api, root, tell}, plan, graphTarget) {
     location.reload();
   };
   const renderPreview = ({parsed, workload, verdict, courses}, adjusted = false) => {
-    const names = (courses || []).map(item => [item.title, item.teaching_class].filter(Boolean).join(" · ")).join("、");
+    const names = [...new Set((courses || []).map(item => item.title))].join("、");
     const kinds = Object.entries(workload.by_kind || {}).filter(([, minutes]) => minutes)
       .map(([kind, minutes]) => `${taskKinds[kind]?.[0] || kind} ${minutes} 分钟`).join(" · ");
     const canSave = !parsed.graph || workload.points.length > 0;
@@ -195,8 +206,7 @@ export function bindLearningPlan({api, root, tell}, plan, graphTarget) {
       <div><dt>每周可学</dt><dd>${parsed.allowed_days} 天</dd></div><div><dt>每天约</dt><dd>${parsed.daily_capacity} 分钟</dd></div>
       <div><dt>预计 / 可用</dt><dd>${workload.minutes} / ${verdict.budget} 分钟</dd></div><div><dt>预算占比</dt><dd>${Math.round(verdict.ratio * 100)}%</dd></div></dl>
       ${kinds ? `<p class="muted">${esc(kinds)}</p>` : ""}
-      ${canSave ? `<p class="plan-verdict ${esc(verdict.verdict)}">${esc(verdict.advice)}</p>` : ""}
-      ${!adjusted && parsed.notes?.length ? `<small class="muted">${esc(parsed.notes.join("。"))}</small>` : ""}
+      ${canSave ? budgetAdvice(verdict, adjusted ? [] : parsed.notes) : ""}
       ${parsed.graph ? masteryPlanPoints(workload.points) : ""}
       ${canSave ? `<div class="actions"><button class="primary" type="button" id="plan-goal-confirm">${icon("check")}${parsed.graph && saved ? "替换当前计划" : "确认并生成任务"}</button></div>` : ""}
       <details class="section-disclosure"><summary>调整时间预算</summary>

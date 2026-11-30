@@ -32,13 +32,14 @@ from .media import PROFILES
 from .demo_catalog import demo_courses, upgrade_catalog, upgrade_programming_samples, seed_activity, upgrade_practice_solutions
 from .teaching_catalog import upgrade_teaching_samples
 from .demo_assignments import upgrade_assignment_titles
-from .demo_examples import upgrade_demo_examples
+from .demo_examples import seed_demo_teaching_weeks, upgrade_demo_examples
 from .assignment_questions import (answers_visible, record_answers_visible, upgrade_independent_assignments, validate_questions)
-from .learning_metrics import (READING_THRESHOLD, build_profiles, scoped_reading_progress,
+from .learning_metrics import (READING_THRESHOLD, build_profiles, class_progress, course_resource_counts,
+                               scoped_reading_progress, teaching_week_view,
                                teacher_analytics as aggregate_teacher)
 from .knowledge_graph import (build_graph_update, evidence_view, graph_view, mastery_plan_order,
                               review_diagnosis, student_mastery)
-from .enrollments import is_enrolled, matches_major, subject_key, upgrade_enrollments, replace_roster
+from .enrollments import course_code_key, is_enrolled, matches_major, subject_key, upgrade_enrollments, replace_roster
 from .accounts import AccountStore, DEMO_STUDENT, DEMO_TEACHER
 from .summaries import SummaryManager, SummaryError, SUMMARY_CSP
 from . import summaries as summary_service
@@ -694,7 +695,7 @@ def parse_plan_text(text, courses, moment=None):
 
     course_ids = plan_course_matches(raw, courses)
     if not course_ids:
-        notes.append("没匹配到具体课程，按你已加入的教学班全部课程计算")
+        notes.append("未匹配到具体课程，按全部可学课程计算")
 
     return {"text": raw, "weeks": int(weeks), "weekly_minutes": int(weekly),
             "allowed_days": int(allowed), "allowed_weekdays": weekdays, "intensity": intensity,
@@ -1260,6 +1261,17 @@ def _iso_utc(value):
     return value.astimezone(timezone.utc).isoformat()
 
 
+def _teaching_week(value=None):
+    try:
+        day = date.today() if value is None else date.fromisoformat(value)
+        monday = day - timedelta(days=day.weekday())
+        if monday <= date.max - timedelta(days=6):
+            return monday
+    except (TypeError, ValueError):
+        pass
+    raise HTTPException(400, "请选择有效的教学周日期")
+
+
 def _is_retired(item):
     """Retired content stays in the course for history, but is hidden from students."""
     return isinstance(item, dict) and item.get("status") == "retired"
@@ -1651,8 +1663,10 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
                 store.save()
         if history_enabled and seed_c_course(store.data, app.state.accounts.users):
             store.save()
-        if history_enabled and upgrade_demo_examples(store.data, app.state.accounts.users, record_event):
-            store.save()
+        if history_enabled:
+            examples_changed = upgrade_demo_examples(store.data, app.state.accounts.users, record_event)
+            if seed_demo_teaching_weeks(store.data, _teaching_week()) or examples_changed:
+                store.save()
         yield
         app.state.resource_knowledge.close()
         app.state.programming.close()
@@ -1831,6 +1845,76 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
         """预览自主练习题库及公开解答，隐藏判题用例和已停用题目。"""
         course = owned_course(request, course_id)
         return request.app.state.learning.public_course(course, include_answers=False, bank_answers=True)
+
+    @app.get("/api/courses/{course_id}/class-progress")
+    async def get_class_progress(request: Request, course_id: str, week_start: str | None = None):
+        selected = owned_course(request, course_id)
+        students = request.app.state.accounts.students()
+        store = request.app.state.learning
+        current_week = _teaching_week()
+        week = _teaching_week(week_start) if week_start else current_week
+        week_key = week.isoformat()
+        with store.lock:
+            code = course_code_key(selected)
+            courses = [course for course in store.data["courses"]
+                       if course["teacher_id"] == selected["teacher_id"]
+                       and (course["id"] == course_id or (code and course_code_key(course) == code))]
+            course_ids = {course["id"] for course in courses}
+            now = datetime.now(timezone.utc)
+            opened = [assignment for assignment in store.data.get("assignments", [])
+                      if assignment["course_id"] in course_ids and assignment.get("status") in {"published", "closed"}
+                      and _assignment_state(assignment, now) != "upcoming"]
+            history = store.data.get("teaching_weeks", {})
+            classes = class_progress(courses, store.data["submissions"], students,
+                                     store.data.get("enrollments", []), opened)
+            for course, row in zip(courses, classes):
+                row.update(teacher=course["teacher"], resources=course_resource_counts(course),
+                           weekly=teaching_week_view(course, history.get(course["id"], {}), week_key, include_ids=True),
+                           teaching_chapters=[{"id": chapter["id"], "title": chapter["title"]}
+                                              for chapter in course.get("chapters", [])])
+            terms = {course.get("term") or "" for course in courses if course["status"] == "published"}
+            # For other teachers' published classes, share the teaching summary and resource counts only.
+            peers = [{"teacher": course["teacher"], "teaching_class": course.get("teaching_class", ""),
+                      "term": course.get("term", ""), "status": course["status"],
+                      "resources": course_resource_counts(course),
+                      "weekly": teaching_week_view(course, history.get(course["id"], {}), week_key)}
+                     for course in store.data["courses"]
+                     if code and course["teacher_id"] != selected["teacher_id"] and course["status"] == "published"
+                     and course_code_key(course) == code and (course.get("term") or "") in terms]
+            return {"title": selected["title"], "course_code": code, "week_start": week_key,
+                    "week_end": (week + timedelta(days=6)).isoformat(), "current_week": current_week.isoformat(),
+                    "classes": classes, "peer_classes": peers}
+
+    @app.put("/api/courses/{course_id}/teaching-weeks/{week_start}")
+    async def save_teaching_week(request: Request, course_id: str, week_start: str):
+        payload = await json_object(request)
+        course = editable_course(request, course_id)
+        week_key = _teaching_week(week_start).isoformat()
+        ids = payload.get("chapter_ids")
+        if not isinstance(ids, list) or any(not isinstance(chapter_id, str) for chapter_id in ids):
+            raise HTTPException(400, "教学章节格式无效")
+        selected = set(ids)
+        store = request.app.state.learning
+        with store.lock:
+            chapters = {chapter["id"]: chapter["title"] for chapter in course.get("chapters", [])}
+            if not selected <= chapters.keys():
+                raise HTTPException(400, "只能登记本教学班的章节")
+            previous = store.data.get("teaching_weeks")
+            weeks = previous or {}
+            history = weeks.get(course_id, {})
+            entries = [{"id": chapter_id, "title": title} for chapter_id, title in chapters.items() if chapter_id in selected]
+            if entries != history.get(week_key):
+                history = {**history, week_key: entries}
+                store.data["teaching_weeks"] = {**weeks, course_id: history}
+                try:
+                    store.save()
+                except OSError:
+                    if previous is None:
+                        store.data.pop("teaching_weeks", None)
+                    else:
+                        store.data["teaching_weeks"] = previous
+                    raise HTTPException(507, "本周教学记录未保存，请重试") from None
+            return teaching_week_view(course, history, week_key, include_ids=True)
 
     @app.get("/api/courses/{course_id}/knowledge-graph")
     async def get_knowledge_graph(request: Request, course_id: str):
@@ -2921,7 +3005,7 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
                       if key in q and (unlocked or key not in {"answer", "explanation"})} for q in _assignment_questions(course, assignment)]
         public = {key: deepcopy(value) for key, value in assignment.items() if key not in {"questions", "question_ids"}}
         return {**public, "questions": questions,
-                "course_name": course["title"] + (" · " + course["teaching_class"] if course.get("teaching_class") else ""),
+                "course_name": course["title"],
                 "chapter_title": next((chapter["title"] for chapter in course["chapters"] if chapter["id"] == assignment.get("chapter_id")), "作业"),
                 "state": state, "attempts": len(records), "remaining_attempts": max(0, max_attempts-len(records)),
                 "completed": unlocked, "answers_locked": not unlocked,
@@ -4073,9 +4157,9 @@ def create_app(data_dir: Path | None = None, *, seed_demo_history: bool | None =
     def student_wrong_records(request, user):
         """当前学生的可见错题；作业答案未解锁时，列表与导出均不返回。"""
         store = request.app.state.learning
-        names = {course["id"]: course["title"] + (" · " + course["teaching_class"] if course.get("teaching_class") else "") for course in store.data["courses"]}
+        names = {course["id"]: course["title"] for course in store.data["courses"]}
         assignments = {item["id"]: item for item in store.data.get("assignments", [])}
-        return [{**record, "course_name": record.get("course_name") or names.get(record["course_id"], "历史课程")}
+        return [{**record, "course_name": names.get(record["course_id"]) or record.get("course_name") or "历史课程"}
                 for record in store.data.setdefault("wrong_questions", [])
                 if record["student_id"] == user["id"] and record_answers_visible(record, assignments, store.data["submissions"])]
 

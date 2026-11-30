@@ -6,6 +6,7 @@ const paths = {
   video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3Z"/>',
   review: '<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/><path d="M12 7v5l3 2"/>',
   chart: '<path d="M4 3v17h17M8 15l4-5 4 2 5-7"/>',
+  settings: '<path d="M10 3h4l.8 3.1 1.5.9 3-1 2 3.5-2.3 2.1v1.8l2.3 2.1-2 3.5-3-1-1.5.9-.8 3.1h-4l-.8-3.1-1.5-.9-3 1-2-3.5L5 13.4v-1.8L2.7 9.5l2-3.5 3 1 1.5-.9L10 3Z"/><circle cx="12" cy="12.5" r="3"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>',
   arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
   plus: '<path d="M12 4v16M4 12h16"/>',
@@ -15,6 +16,12 @@ const paths = {
   layers: '<path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 17l10 5 10-5"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  moon: '<path d="M20.8 15.2A9 9 0 0 1 8.8 3.2a9 9 0 1 0 12 12Z"/>',
+  external: '<path d="M6 18 18 6M7 6h11v11"/>',
+  code: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-14-4 16"/>',
+  browser: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18m-13 5h8m-8 3h5"/>',
+  network: '<path d="m6 6 12 6m-12-6v12m0 0 12-6"/><circle cx="6" cy="6" r="2.7"/><circle cx="6" cy="18" r="2.7"/><circle cx="18" cy="12" r="2.7"/>',
 };
 export const icon = name => `<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.book}</svg>`;
 export const number = value => value === null || value === undefined ? "—" : value;
@@ -25,6 +32,7 @@ export const progressBar = (rate, label) => {
 export const assignmentSubmissionText = item => item.attempts
   ? `已提交 ${item.attempts} / ${item.max_attempts} 次`
   : `未提交 · 最多 ${item.max_attempts} 次`;
+export const resourceKinds = ["课件", "视频", "文档", "图文讲义", "实验讲义"];
 
 export const stateTag = student => student.not_started ? '<span class="tag neutral">待开始</span>'
   : student.needs_attention ? '<span class="tag attention">需关注</span>' : '<span class="tag published">正常</span>';
@@ -116,8 +124,8 @@ export function radarCard(student, personal = false) {
     <div class="radar-foot">
     ${!personal && student.weak_points?.length ? `<p class="radar-weak">${icon("target")}优先巩固：${esc(student.weak_points.join("、"))}</p>` : ""}
     <details class="metric-help"><summary>九个维度如何计算？</summary>
-      <p>课程参与按当前可学班级计算。练习活跃度以同一统计范围内的最高自主练习次数为基准。练习均分与正确率来自正式自主练习。</p>
+      <p>课程参与按当前可学课程计算。练习活跃度以同一统计范围内的最高自主练习次数为基准。练习均分与正确率来自正式自主练习。</p>
       <p>作业提交率按已交或已到截止时间的作业计算。按时率看首次正式提交，均分取每份作业最近一次正式得分。</p>
-      <p>讲义读到 60% 计入已读。错题复习正确率按有判分结果的复习次数计算。未取得数据的轴显示「暂无」。${personal ? "教师按自己所教的班级统计。" : ""}</p>
+      <p>讲义读到 60% 计入已读。错题复习正确率按有判分结果的复习次数计算。未取得数据的轴显示「暂无」。</p>
     </details></div></div>`;
 }

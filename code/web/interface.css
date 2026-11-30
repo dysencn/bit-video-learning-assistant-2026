@@ -1,0 +1,356 @@
+/* Shared controls, navigation and page framing. */
+body, #platform {
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.65 var(--ui-font);
+  accent-color: var(--accent-fill);
+}
+
+button, input, select, textarea { color: var(--ink) }
+input::placeholder, textarea::placeholder { color: var(--subtle); opacity: 1 }
+#platform :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+:is(#api-key-dialog, #xfyun-key-dialog) :is(input, button, a, summary):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+#platform .nav {
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(20px);
+  border-color: var(--line);
+  box-shadow: none;
+  min-height: 72px;
+  padding: 12px max(24px, calc((100vw - 1392px) / 2));
+  gap: 14px;
+}
+#platform .brand { gap: 10px; color: var(--ink); letter-spacing: .06em; font-size: 23px }
+#platform .brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(130deg, var(--accent-fill), var(--accent-end));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--on-accent) 30%, transparent);
+}
+#platform .brand-mark .ui-icon { width: 22px; height: 22px }
+#platform .nav-links {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  justify-content: safe center;
+  gap: 4px;
+  padding: 4px;
+}
+#platform .nav-link { color: var(--muted); padding: 10px 11px; font-size: 15px; border-radius: 10px; flex: none }
+#platform .nav-link .ui-icon { width: 18px; height: 18px }
+#platform .nav-link:hover { color: var(--ink); background: var(--surface-2) }
+#platform .nav-link.active {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+#platform .nav-account { margin-inline-start: auto; gap: 9px }
+#platform .nav-account .identity { color: var(--ink); font-weight: 650 }
+#platform .nav-account .identity small { color: var(--muted); font-weight: 400 }
+#platform :is(.nav-bell, #logout, .theme-toggle) { min-height: 42px; border-radius: 10px }
+#platform .nav-bell { color: var(--ink-soft); background: var(--surface-1) }
+#platform .nav-bell:hover { color: var(--accent); background: var(--accent-soft) }
+#platform .nav-badge { background: var(--danger); color: var(--surface); font-size: 11px }
+#platform #logout { padding-inline: 11px }
+#platform .theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  gap: 2px;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+}
+#platform .theme-toggle > span { display: grid; place-items: center; width: 28px; height: 30px; border-radius: 7px }
+#platform .theme-toggle .ui-icon { width: 17px; height: 17px }
+#platform .theme-toggle:hover { border-color: var(--accent) }
+#platform .theme-toggle[aria-pressed="false"] .theme-sun,
+#platform .theme-toggle[aria-pressed="true"] .theme-moon {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 4px var(--shadow-strong);
+}
+
+#platform .shell { padding: 36px clamp(16px, 3.1vw, 42px) 64px }
+#platform :is(h1, .page-heading h1, .catalog-heading h1) {
+  color: var(--ink);
+  font-size: clamp(29px, 3.3vw, 47px);
+  letter-spacing: -.035em;
+  line-height: 1.24;
+  font-weight: 730;
+}
+#platform :is(h2, .section-title h2) { font-size: clamp(21px, 1.9vw, 27px); letter-spacing: -.018em; color: var(--ink) }
+#platform .muted { color: var(--muted); font-size: 15px }
+#platform .section-title { align-items: center; gap: 12px }
+#platform .page-heading { margin-bottom: 26px }
+#platform .page-heading > .ghost { font-size: 14px; min-height: 44px }
+#platform .demo-banner {
+  color: var(--warning);
+  background: var(--warning-soft);
+  margin-bottom: 16px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+#platform .demo-banner::before { background: var(--warning) }
+#platform :is(.tag, .context-class) { font-size: 14px; font-weight: 630 }
+#platform .tag.published { color: var(--success); background: var(--success-soft) }
+#platform .tag.attention { color: var(--warning); background: var(--warning-soft) }
+#platform .tag.neutral { color: var(--ink-soft); background: var(--surface-2) }
+
+#platform .primary {
+  color: var(--on-accent);
+  background: linear-gradient(115deg, var(--accent-fill), var(--accent-end));
+  border: 1px solid transparent;
+  box-shadow: 0 2px 8px var(--shadow-strong);
+}
+#platform .primary:hover:not(:disabled) { background: var(--accent-hover); box-shadow: 0 4px 11px var(--shadow-strong) }
+#platform :is(.secondary, .assignment-card .actions > .secondary) {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+}
+#platform :is(.secondary, .assignment-card .actions > .secondary):hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+}
+#platform .ghost {
+  color: var(--ink-soft);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+#platform .ghost:hover:not(:disabled) { background: var(--surface-2); border-color: var(--line-strong) }
+#platform :is(.ghost, .secondary).danger {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: var(--danger-line);
+}
+#platform :is(.primary, .secondary, .ghost, .fill-account, .live-choice):disabled,
+#platform .summary-mode[aria-disabled="true"] {
+  color: var(--subtle);
+  background: var(--surface-2);
+  border-color: var(--line);
+  box-shadow: none;
+  opacity: 1;
+}
+#platform :is(.text-link, .key-settings, .path-link) { color: var(--accent); font-weight: 650 }
+#platform :is(.text-link, .key-settings):hover { text-decoration: underline; text-underline-offset: .19em }
+#platform .link-indicator { display: inline-flex; flex: none; margin-inline-start: .32em; vertical-align: -.1em }
+#platform .link-indicator .ui-icon { width: .91em; height: .91em }
+#platform .actions .link-indicator { margin-inline-start: 0 }
+#platform :is(input:not([type=checkbox]):not([type=radio]), select, textarea) {
+  color: var(--ink);
+  background-color: var(--control);
+  border-color: var(--line-strong);
+}
+#platform .catalog-toolbar .catalog-search {
+  height: 46px;
+  background: var(--control);
+  border-color: var(--line-strong);
+  border-radius: 10px;
+}
+#platform .catalog-toolbar .catalog-search input {
+  min-height: 0;
+  min-width: 0;
+  padding: 6px 0;
+  background: transparent;
+  border: 0;
+}
+#platform .catalog-toolbar .catalog-search:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+#platform .catalog-toolbar .catalog-search input:focus-visible { outline: none }
+#platform .catalog-result-heading .muted { font-size: 14px }
+#platform .catalog-result-heading[hidden] + #catalog-results { margin-top: 20px }
+#platform .class-content-meta { color: var(--muted) }
+#platform .question .option { border: 1px solid transparent; padding: 10px 13px; font-size: 16px; line-height: 1.55 }
+#platform .option:has(input:checked),
+#platform .question .option:has(input:checked) { color: var(--ink); border-color: var(--accent); background: var(--accent-soft) }
+#platform .question .option:hover { border-color: var(--accent-line) }
+#platform textarea#python-code {
+  background: var(--code-surface);
+  color: var(--code-ink);
+  border: 0;
+  padding: 16px 12px;
+  border-radius: 0;
+  font: 15px/1.65 var(--mono-font);
+}
+#platform :is(pre code, table code) { font-family: var(--mono-font); font-size: 14px }
+#platform .summary-mode[aria-pressed="true"]:not([aria-disabled="true"]) { background: var(--accent-soft); border-color: var(--accent) }
+
+#platform :is(.teaching-tabs, .learning-file-tabs, .review-tabs, .auth-tabs) {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 5px;
+}
+#platform :is(.teaching-tabs a, .learning-file-tabs button, .review-tabs button, .auth-tabs button) { color: var(--muted) }
+#platform :is(.teaching-tabs a, .learning-file-tabs button, .review-tabs button, .auth-tabs button):hover {
+  color: var(--ink);
+  background: var(--surface-hover);
+}
+#platform :is(.teaching-tabs a[aria-current], .learning-file-tabs button[aria-selected="true"],
+              .review-tabs button[aria-selected="true"], .auth-tabs button[aria-pressed="true"]) {
+  color: var(--accent);
+  background: var(--surface);
+  box-shadow: 0 1px 5px var(--shadow-strong), inset 0 0 0 1px var(--accent-line);
+}
+#platform :is(.learning-file-tabs, .review-tabs) button span { color: inherit }
+#platform .calendar-day {
+  color: var(--ink);
+  border-color: var(--line);
+}
+#platform .calendar-day.is-today { border-color: var(--accent) }
+#platform .calendar-day.is-active {
+  color: var(--on-accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  box-shadow: inset 0 0 0 1px var(--on-accent);
+}
+#platform .calendar-day.is-active :is(.calendar-week, small) { color: var(--on-accent) }
+#platform .radar-dot { stroke: var(--surface) }
+#platform .radar-coverage { color: var(--muted); font-weight: 550 }
+#platform .notice { max-width: min(90vw, 620px); width: max-content; z-index: 20; font-size: 15px; overflow-wrap: anywhere }
+
+#platform .catalog-stats { border-radius: 16px; box-shadow: none }
+#platform .catalog-stats > div > b,
+#platform .analytics-card > b { color: var(--ink); letter-spacing: -.04em }
+#platform .analytics-card > .stat-icon { color: var(--accent); background: var(--accent-soft); width: 40px; height: 40px }
+#platform .catalog-stats > div > span,
+#platform .analytics-card > span:not(.stat-icon) { color: var(--ink-soft) }
+#platform :is(.subject-card, .analytics-card, .assignment-card, .assignment-manage-card) {
+  transition: box-shadow .16s, border-color .16s;
+}
+#platform :is(.subject-card, .assignment-card, .assignment-manage-card):focus-within {
+  border-color: var(--accent-line);
+  box-shadow: 0 8px 24px var(--shadow);
+}
+
+#platform .auth-grid {
+  grid-template-columns: minmax(0, .83fr) minmax(0, 1.17fr);
+  gap: clamp(16px, 3vw, 36px);
+  padding-top: clamp(18px, 5vw, 70px);
+}
+#platform .auth-grid :is(.auth-card, .demo-panel) {
+  max-width: none;
+  min-width: 0;
+  padding: clamp(20px, 3.5vw, 42px);
+  border-color: var(--line);
+  border-radius: 20px;
+  box-shadow: 0 16px 48px var(--shadow);
+}
+#platform .auth-card h1 { margin: 0 0 24px; overflow-wrap: anywhere }
+#platform .auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 18px }
+#platform .auth-tabs button {
+  min-height: 43px;
+  padding: 8px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 640;
+}
+#platform #auth label { font-size: 15px; color: var(--ink-soft); margin-top: 16px }
+#platform #auth input { min-height: 50px }
+#platform #auth .actions { margin-top: 26px }
+#platform #auth [type=submit] { width: 100% }
+#platform .demo-panel > h2 { margin-bottom: 14px }
+#platform .demo-account-group + .demo-account-group { margin-top: 20px }
+#platform .demo-account-group h3 { color: var(--muted); margin-bottom: 8px; font-size: 15px }
+#platform .demo-accounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px }
+#platform .fill-account {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  text-align: start;
+  align-items: center;
+  gap: 9px;
+  min-height: 64px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--ink);
+  background: var(--surface-1);
+}
+#platform .fill-account:hover, #platform .fill-account[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+#platform .fill-account strong, #platform .fill-account small { display: block; overflow-wrap: anywhere }
+#platform .fill-account strong { font-size: 15px; line-height: 1.4 }
+#platform .fill-account small { font-size: 13px; line-height: 1.4; color: var(--muted); margin-top: 3px }
+#platform .fill-account > .ui-icon { width: 15px; height: 15px; color: var(--accent) }
+#platform .demo-panel .section-disclosure { margin-bottom: 0 }
+
+/* The video workspace shares the same controls while keeping upload and AI steps distinct. */
+#platform .video-shell { max-width: 1280px; padding: 36px clamp(16px, 3.1vw, 42px) 64px }
+#platform .video-shell .intro { margin: 0 0 26px }
+#platform .video-shell .workspace { gap: 18px; margin-top: 0 }
+#platform .video-shell .panel { min-width: 0; padding: clamp(18px, 2.4vw, 32px); box-shadow: 0 8px 36px var(--shadow) }
+#platform .video-shell .dropzone { background: var(--accent-soft); border-color: var(--line-strong); min-height: 180px }
+#platform .video-shell .dropzone:hover, #platform .video-shell .dropzone.dragging { border-color: var(--accent); background: var(--surface-hover) }
+#platform .video-shell .dropzone strong { font-size: 17px }
+#platform .video-shell :is(.dropzone > span:not(.upload-symbol), .settings p, .local-note, .summary-note) { font-size: 14px; color: var(--muted) }
+#platform .video-shell .local-note { text-align: start; margin-top: 12px }
+#platform .video-shell .summary-panel { margin: 0; border: 1px solid var(--line); border-radius: var(--panel-radius); padding: 22px; background: var(--surface) }
+#platform .video-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 18px; margin-top: 24px }
+#platform .video-shell .summary-mode strong { font-size: 14px }
+#platform .video-shell :is(.summary-guide, .download-link, #result-meta, #message, .page-caption, .history-row) { font-size: 14px }
+#platform .video-shell .download-link b { font-size: 16px }
+#platform .video-shell .primary-download { color: var(--on-accent) }
+#platform .video-shell .primary-download:hover { background: var(--accent-hover) }
+#platform .video-shell .download-link:not(.primary-download) { background: var(--surface-1) }
+#platform .video-shell .download-link:not(.primary-download):hover { background: var(--accent-soft) }
+#platform .video-shell .history-row:hover { background: var(--surface-hover) }
+
+:is(#api-key-dialog, #xfyun-key-dialog, .platform-dialog) {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 25px 70px var(--shadow-strong);
+}
+:is(#api-key-dialog, #xfyun-key-dialog)::backdrop { background: var(--scrim) }
+:is(#api-key-dialog, #xfyun-key-dialog) input {
+  min-height: 46px;
+  background: var(--control);
+  border-color: var(--line-strong);
+}
+:is(#api-key-dialog, #xfyun-key-dialog) :is(label, p, summary) { font-size: 15px }
+:is(#api-key-dialog, #xfyun-key-dialog) details { padding-top: 10px; color: var(--muted) }
+:is(#api-key-dialog, #xfyun-key-dialog) details code { overflow-wrap: anywhere }
+
+@media (max-width: 1100px) {
+  #platform .nav-link { padding-inline: 8px }
+}
+@media (max-width: 960px) {
+  #platform .nav { flex-wrap: wrap; gap: 8px; padding: 10px clamp(12px, 3vw, 24px) }
+  #platform .nav-links { flex: 0 0 100%; width: 100%; order: 3; justify-content: flex-start; border-top: 1px solid var(--line) }
+  #platform .nav-links .ui-icon { display: inline }
+  #platform .auth-grid { grid-template-columns: minmax(0, 1fr) }
+}
+@media (max-width: 700px) {
+  #platform .shell, #platform .video-shell { padding-top: 24px }
+  #platform .page-heading { flex-wrap: wrap; gap: 14px }
+  #platform .catalog-stats > div:nth-child(2n) { border-inline-end: 0 }
+  #platform .nav-link { font-size: 14px; min-height: 43px }
+  #platform .video-shell .summary-panel { padding: 17px }
+}
+@media (max-width: 520px) {
+  #platform .catalog-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+@media (max-width: 470px) {
+  #platform .nav-account .avatar { display: none }
+  #platform .nav-account { gap: 6px }
+  #platform .brand { font-size: 21px; gap: 7px }
+  #platform .brand-mark { width: 34px; height: 34px }
+  #platform .demo-accounts { grid-template-columns: 1fr }
+  #platform .fill-account { min-height: 52px }
+}
+@media (prefers-reduced-motion: reduce) {
+  #platform *, #platform *::before, #platform *::after { transition-duration: .01ms !important; animation-duration: .01ms !important }
+}

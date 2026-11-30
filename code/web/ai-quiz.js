@@ -25,7 +25,7 @@ export function mountQuizControls({api, user, config, ensureApiKey, onJob}) {
     $("quiz-generate").disabled = submitting || active || !option.ready;
     $("quiz-generate").textContent = active ? "正在出题…" : ["failed", "interrupted"].includes(state.status) ? "重试出题" : "一键出题";
     $("quiz-generate").title = option.reason || "使用已保存总结的同类材料生成 10 道单选题";
-    $("quiz-guide").textContent = option.ready ? `出题依据：${modeNames[option.mode]}，与当前保存的总结一致。首次出题会调用 DeepSeek API。` : option.reason;
+    $("quiz-guide").textContent = option.ready ? `出题材料 · ${modeNames[option.mode]}` : option.reason;
     $("library-quiz").innerHTML=state.available&&state.status==="completed"?resourceButton({source:"ai_quiz",job_id:job.id,quiz_id:state.generation_id},"题组加入我的资源"):"";
     $("quiz-view").hidden = !state.available;
     $("quiz-view").href = job ? exerciseUrl(user, job.id) : "#";
@@ -92,9 +92,9 @@ export function mountQuizControls({api, user, config, ensureApiKey, onJob}) {
 
 export async function quizPage(ctx, jobId, runId, waiting) {
   const {api, layout, root, user, link} = ctx;
-  if (!jobId) throw new Error("缺少材料任务，请从视频学习页面打开练习。");
-  const back = link("video", "返回视频学习", "secondary", {job:jobId});
-  layout(`<div class="learning-panel"><span class="eyebrow">AI COURSE PRACTICE</span><h1>课程自测</h1><div id="ai-quiz-content"><p id="ai-quiz-message" role="status">正在读取练习…</p><progress id="ai-quiz-progress" max="100" aria-label="AI 出题进度"></progress><p id="ai-quiz-detail" class="muted"></p></div><div class="actions">${back}</div></div>`, "AI 课程练习");
+  if (!jobId) throw new Error("缺少材料任务，请从资源处理页面打开练习。");
+  const back = link("video", "返回资源处理", "secondary", {job:jobId});
+  layout(`<div class="learning-panel"><h1>课程自测</h1><div id="ai-quiz-content"><p id="ai-quiz-message" role="status">正在读取练习…</p><progress id="ai-quiz-progress" max="100" aria-label="AI 出题进度"></progress><p id="ai-quiz-detail" class="muted"></p></div><div class="actions">${back}</div></div>`, "AI 课程练习");
   const content = root.querySelector("#ai-quiz-content");
   if (waiting === "start") {
     root.querySelector("#ai-quiz-message").textContent = "正在准备出题；如需设置 API 密钥，请先在原页面填写。";
@@ -109,7 +109,7 @@ export async function quizPage(ctx, jobId, runId, waiting) {
     finally { clearTimeout(timeout); }
   }
   function problem(message, retry) {
-    content.innerHTML = `<div class="error-box" role="alert">${esc(message)}</div><p class="muted">返回视频学习页面可查看详情或重试出题。</p>${retry ? '<button class="secondary" id="ai-quiz-retry">重新读取</button>' : ""}`;
+    content.innerHTML = `<div class="error-box" role="alert">${esc(message)}</div><p class="muted">返回资源处理页面可查看详情或重试出题。</p>${retry ? '<button class="secondary" id="ai-quiz-retry">重新读取</button>' : ""}`;
     if (retry) root.querySelector("#ai-quiz-retry").onclick = () => location.reload();
   }
   async function poll() {

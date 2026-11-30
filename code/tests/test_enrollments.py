@@ -105,6 +105,113 @@ class EnrollmentHTTPTests(unittest.TestCase):
         self.members(course["id"], [S1])
         self.assertEqual(self.request(f"/api/courses/{course['id']}", account=S1)["id"], course["id"])
 
+    def test_progress_compares_owned_classes_using_their_current_rosters(self):
+        first = self.classroom(members=[S1])
+        second = self.classroom("02班", members=[S2], code="enroll101")
+        self.classroom("其他教师", teacher=T2)
+        self.classroom("同名但不同课程代码", code="OTHER101")
+        course_id = first["id"]
+        path = f"/api/courses/{course_id}/class-progress"
+        self.error(403, path, account=S1)
+        self.error(404, path, account=T2)
+
+        self.request(f"/api/courses/{course_id}/chapters", {"title": "只读章节"})
+        assignment = self.paper(first)
+        now = datetime.now(timezone.utc)
+        self.request(f"/api/courses/{course_id}/assignments", {
+            "title": "尚未开放", "status": "published",
+            "open_at": (now + timedelta(days=2)).isoformat(), "due_at": (now + timedelta(days=3)).isoformat(),
+            "questions": [{"text": "下一项作业", "options": ["A", "B"], "answer": 0}],
+        })
+        chapter = first["chapters"][0]["id"]
+        for selected in (0, 1):
+            self.request(f"/api/courses/{course_id}/submissions", {
+                "chapter_id": chapter, "answers": {first["questions"][0]["id"]: selected},
+            }, S1)
+            self.request(f"/api/courses/{course_id}/submissions", {
+                "assignment_id": assignment["id"], "answers": {assignment["questions"][0]["id"]: selected},
+            }, S1)
+
+        result = self.request(path)
+        self.assertEqual(result["course_code"], "ENROLL101")
+        classes = {item["course_id"]: item for item in result["classes"]}
+        self.assertEqual(set(classes), {first["id"], second["id"]})
+        complete = {"value": 100, "numerator": 1, "denominator": 1}
+        self.assertEqual(classes[course_id]["practice"], complete)
+        self.assertEqual(classes[course_id]["assignments"], complete)
+        self.assertEqual([row["id"] for row in classes[course_id]["chapters"]], [chapter])
+        self.assertEqual(classes[second["id"]]["practice"], {"value": 0, "numerator": 0, "denominator": 1})
+        self.assertIsNone(classes[second["id"]]["assignments"]["value"])
+
+        self.members(course_id, ["student-demo-8"])
+        updated = next(item for item in self.request(path)["classes"] if item["course_id"] == course_id)
+        self.assertEqual(updated["student_count"], 1)
+        self.assertEqual(updated["practice"], {"value": 0, "numerator": 0, "denominator": 1})
+        self.assertEqual(updated["assignments"], {"value": 0, "numerator": 0, "denominator": 1})
+
+    def test_weekly_teaching_and_resource_counts_compare_only_matching_published_classes(self):
+        own = self.classroom(members=[S1])
+        peer = self.classroom("02班", teacher=T2, members=[S2], code="enroll101")
+        previous_term = self.classroom("往届班", teacher=T2)
+        self.request(f"/api/courses/{previous_term['id']}", {"term": "2025年秋季"}, T2, "PATCH")
+        self.request("/api/courses", {"title": "草稿班", "course_code": "ENROLL101", "term": "2026年秋季",
+                                      "major_ids": ["m-soft"]}, T2)
+        cid = own["id"]
+        endpoint = f"/api/courses/{cid}/class-progress"
+        first = own["chapters"][0]
+        second = self.request(f"/api/courses/{cid}/chapters", {"title": "第二章"})
+        week = "2026-11-30"
+        own_week = f"/api/courses/{cid}/teaching-weeks/{week}"
+        selection = {"chapter_ids": [first["id"], second["id"], second["id"]]}
+        self.error(403, own_week, selection, S1, "PUT")
+        self.error(404, own_week, selection, T2, "PUT")
+        self.error(400, own_week, {"chapter_ids": [peer["chapters"][0]["id"]]}, T1, "PUT")
+        self.error(400, endpoint + "?week_start=invalid")
+
+        before = self.request(endpoint + "?week_start=" + week)["classes"][0]["weekly"]
+        self.assertFalse(before["recorded"])
+        self.assertIsNone(before["cumulative"]["value"])
+        self.request(f"/api/courses/{cid}/teaching-weeks/2026-11-25", {"chapter_ids": [first["id"]]}, T1, "PUT")
+        self.request(own_week, selection, T1, "PUT")
+        peer_week = f"/api/courses/{peer['id']}/teaching-weeks/{week}"
+        self.request(peer_week, {"chapter_ids": []}, T2, "PUT")
+        self.error(404, peer_week, {"chapter_ids": [peer["chapters"][0]["id"]]}, T1, "PUT")
+        self.request(f"/api/courses/{cid}/resources", {"name": "教学文档", "kind": "文档"})
+        with patch.object(self.app.state.jobs, "get", return_value={"owner_id": T1, "status": "completed"}):
+            self.request(f"/api/courses/{cid}/resources", {"name": "课堂课件", "kind": "课件", "job_id": "test-job"})
+
+        data = self.request(endpoint + "?week_start=2026-12-04")
+        self.assertEqual((data["week_start"], data["week_end"]), (week, "2026-12-06"))
+        current = data["classes"][0]
+        self.assertEqual(current["weekly"]["chapter_titles"], [first["title"], second["title"]])
+        self.assertEqual(current["weekly"]["cumulative"], {"value": 100, "numerator": 2, "denominator": 2})
+        self.assertEqual(current["resources"], {"total": 3, "by_kind": {"课件": 2, "文档": 1}, "linked_pdfs": 1})
+        self.assertEqual([row["teaching_class"] for row in data["peer_classes"]], ["02班"])
+        other = data["peer_classes"][0]
+        self.assertTrue(other["weekly"]["recorded"])
+        self.assertEqual(other["weekly"]["cumulative"]["value"], 0)
+        self.assertEqual(set(other), {"teacher", "teaching_class", "term", "status", "resources", "weekly"})
+        self.assertNotIn("chapter_ids", other["weekly"])
+
+        earlier = self.request(endpoint + "?week_start=2026-11-23")["classes"][0]["weekly"]
+        self.assertEqual(earlier["chapter_titles"], [first["title"]])
+        self.assertEqual(earlier["cumulative"]["value"], 50)
+        copy = self.request(f"/api/courses/{cid}/duplicate", {})
+        copy_progress = self.request(f"/api/courses/{copy['id']}/class-progress?week_start={week}")["classes"][0]
+        self.assertFalse(copy_progress["weekly"]["recorded"])
+
+    def test_failed_weekly_teaching_save_keeps_the_previous_record(self):
+        course = self.classroom()
+        cid = course["id"]
+        endpoint = f"/api/courses/{cid}/teaching-weeks/2026-11-30"
+        original = self.request(endpoint, {"chapter_ids": [course["chapters"][0]["id"]]}, T1, "PUT")
+        disk = self.store.path.read_bytes()
+        with patch.object(self.store, "save", side_effect=OSError("simulated disk failure")):
+            self.error(507, endpoint, {"chapter_ids": []}, T1, "PUT")
+        self.assertEqual(self.store.path.read_bytes(), disk)
+        result = self.request(f"/api/courses/{cid}/class-progress?week_start=2026-11-30")
+        self.assertEqual(result["classes"][0]["weekly"], original)
+
     def test_roster_owner_only_and_rejects_unknown_cross_major_and_repeated_ids(self):
         course = self.classroom(members=[S1]); path = f"/api/courses/{course['id']}/enrollments"
         self.error(404, path, account=T2); self.error(403, path, account=S1)
